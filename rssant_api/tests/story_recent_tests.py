@@ -180,11 +180,17 @@ class StoryRecentTestCase(TestCase):
         data = self._recent(detail=True)
         assert all(not x.get('content') for x in data['storys'])
 
-    def test_daily_digest_doc_is_public(self):
-        response = self.client.get('/docs/daily-digest.md')
+    def test_ai_reading_doc_and_daily_digest_alias(self):
+        response = self.client.get('/docs/ai-reading.md')
         assert response.status_code == 200
         assert 'text/markdown' in response['Content-Type']
         content = response.content.decode('utf-8')
         assert '你的任务' in content
+        assert '订阅数 = 0' in content
+        assert '订阅数 1–10 个' in content
         assert 'story.query_recent' in content
         assert 'httpx' in content
+        alias = self.client.get('/docs/daily-digest.md')
+        assert alias.status_code == 200
+        assert 'text/markdown' in alias['Content-Type']
+        assert alias.content.decode('utf-8') == content
