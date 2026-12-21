@@ -1,0 +1,128 @@
+import html
+import json
+import pkgutil
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from .store import BEIJING
+
+
+def _story(row, rank):
+    s = dict(row)
+    s["rank"] = rank
+    if s.get("dt_published"):
+        dt = datetime.fromisoformat(s["dt_published"].replace("Z", "+00:00"))
+        s["published_text"] = dt.astimezone(BEIJING).strftime("%m月%d日 %H:%M")
+    if not s.get("content_html"):
+        s["content_html"] = html.escape(s.get("summary") or "")
+        s["summary_only"] = True
+    for field in ("link", "audio_url"):
+        if urlsplit(s.get(field) or "").scheme not in ("https", "http"):
+            s.pop(field, None)
+    s["takeaways"] = s.get("takeaways") or json.loads(s.get("takeaways_json") or "[]")
+    s["digest_html"] = html.escape(s.get("digest_md") or "").replace("\n", "<br>")
+    return {
+        k: s.get(k)
+        for k in (
+            "rank",
+            "title",
+            "feed_title",
+            "link",
+            "audio_url",
+            "author",
+            "published_text",
+            "category",
+            "one_liner",
+            "why_pick",
+            "takeaways",
+            "quote",
+            "digest_html",
+            "summary_only",
+            "content_html",
+            "read_minutes",
+        )
+    }
+
+
+def render_custom_digest(meta, featured, others=(), *, template_html=None, digests=()):
+    """返回单页 HTML。content_html 仅接受蚁阅接口已清洗的正文。"""
+    data = {k: meta[k] for k in ("date", "title", "overview", "themes") if k in meta}
+    data.setdefault("date", meta.get("digest_date", ""))
+    data.setdefault("title", "每日精选")
+    data.update(
+        date_display=data["date"],
+        digests=digests,
+        selected_count=len(featured),
+        candidate_count=int(meta.get("candidate_count", len(featured) + len(others))),
+        read_minutes=int(meta.get("read_minutes", 0)),
+    )
+    data["themes"] = data.get("themes") or json.loads(meta.get("themes_json", "[]"))
+    data["featured"] = [_story(s, i) for i, s in enumerate(featured, 1)]
+    data["others"] = [
+        {k: s.get(k) for k in ("title", "category", "one_liner", "feed_title", "link")}
+        for s in (_story(row, 0) for row in others)
+    ]
+    template = template_html or pkgutil.get_data(__package__, "template.html").decode()
+    encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace(
+        "</", "<\\/"
+    )
+    return template.replace("__PAGE_TITLE__", html.escape(data["title"])).replace(
+        "__DIGEST_JSON__", encoded
+    )
+
+
+def render_digest(
+    store, digest_date, *, standalone=False, template_html=None, index=False
+):
+    meta = store.conn.execute(
+        "SELECT * FROM digests WHERE digest_date=?", (digest_date,)
+    ).fetchone()
+    if not meta:
+        raise ValueError(f"没有 {digest_date} 的精选")
+    nav = []
+    if not standalone:
+        prefix = "digests/" if index else ""
+        nav = [
+            {"date": d, "current": d == digest_date, "href": f"{prefix}{d}.html"}
+            for d in dates(store)
+        ]
+    rows = store.conn.execute(
+        "SELECT * FROM stories WHERE digest_date=? ORDER BY digest_rank", (digest_date,)
+    ).fetchall()
+    return render_custom_digest(
+        dict(meta),
+        [r for r in rows if r["digest_type"] == "featured"],
+        [r for r in rows if r["digest_type"] == "others"],
+        template_html=template_html,
+        digests=nav,
+    )
+
+
+def dates(store):
+    return [
+        r[0]
+        for r in store.conn.execute(
+            "SELECT digest_date FROM digests ORDER BY digest_date DESC"
+        )
+    ]
+
+
+def render_all(store, out_dir=".", *, digest_date=None, standalone=False):
+    root = Path(out_dir)
+    days = dates(store)
+    if not days:
+        raise ValueError("尚无精选，请先指定 --input")
+    folder = root if standalone else root / "digests"
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for day in [digest_date] if digest_date else days:
+        page = render_digest(store, day, standalone=standalone)
+        path = folder / f"{day}.html"
+        path.write_text(page, encoding="utf8")
+        paths.append(str(path))
+    if not standalone:
+        path = root / "index.html"
+        path.write_text(render_digest(store, days[0], index=True), encoding="utf8")
+        paths.append(str(path))
+    return paths

@@ -21,7 +21,9 @@ from rest_framework.documentation import include_docs_urls
 from rest_framework.schemas import get_schema_view
 from rest_framework_swagger.views import get_swagger_view
 
-from rssant_api.views.agent import agent_doc, ai_reading_doc, daily_digest_doc
+from rssant_api.views.agent import (
+    agent_doc, ai_reading_doc, ai_reading_pyz, daily_digest_doc,
+)
 from rssant_config import CONFIG
 
 from . import auth, views
@@ -43,6 +45,7 @@ def _gen_urlpatterns():
         swagger_view = get_swagger_view(title=API_TITLE)
         yield path('docs/agent.md', agent_doc)
         yield path('docs/ai-reading.md', ai_reading_doc)
+        yield path('docs/ai-reading/rssant.pyz', ai_reading_pyz)
         yield path('docs/daily-digest.md', daily_digest_doc)
         yield path('changelog', views.changelog_html)
         yield path('changelog.atom', views.changelog_atom)
