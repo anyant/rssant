@@ -1,4 +1,5 @@
 import logging
+import time
 from collections import defaultdict
 
 import click
@@ -128,6 +129,74 @@ def update_feed_dt_first_story_published(feeds=None):
                 continue
             feed.dt_first_story_published = story.dt_published
             feed.save()
+
+
+@main.command()
+@click.option('--feeds', help="feed ids, separate by ','")
+@click.option('--dry-run', is_flag=True, help='只列出待修复的源，不写库')
+@click.option(
+    '--batch-size',
+    default=500,
+    show_default=True,
+    type=click.IntRange(min=1),
+)
+def update_feed_dt_latest_story_published(feeds=None, dry_run=False, batch_size=500):
+    """按保留文章的真实最新发布时间，上调源表滞后的 dt_latest_story_published"""
+    feed_ids = None
+    if feeds and feeds != 'all':
+        feed_ids = _decode_feed_ids(feeds)
+    feed_filter = ''
+    params = []
+    if feed_ids:
+        feed_filter = 'AND f.id = ANY(%s)'
+        params.append(feed_ids)
+    sql = f"""
+    WITH latest AS (
+        SELECT (id >> 32) AS feed_id, max(dt_published) AS max_dt
+        FROM rssant_api_storyinfo
+        GROUP BY (id >> 32)
+    )
+    SELECT f.id, f.url, f.dt_latest_story_published, latest.max_dt
+    FROM rssant_api_feed AS f
+    JOIN latest ON latest.feed_id = f.id
+    WHERE f.status != 'discard'
+      AND (
+          f.dt_latest_story_published IS NULL
+          OR latest.max_dt > f.dt_latest_story_published
+      )
+      {feed_filter}
+    ORDER BY f.id
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(sql, params)
+        rows = cursor.fetchall()
+    LOG.info('found %s feeds with outdated dt_latest_story_published', len(rows))
+    click.echo('待修复 {} 条'.format(len(rows)))
+    for feed_id, url, old_dt, new_dt in rows[:20]:
+        click.echo('  feed#{} {}: {} -> {}'.format(feed_id, url, old_dt, new_dt))
+    if len(rows) > 20:
+        click.echo('  ... 其余 {} 条省略'.format(len(rows) - 20))
+    if dry_run or not rows:
+        return
+    update_sql = """
+    UPDATE rssant_api_feed AS f
+    SET dt_latest_story_published = %s, _updated = NOW(), _version = f._version + 1
+    WHERE f.id = %s AND f.dt_latest_story_published IS NOT DISTINCT FROM %s
+    """
+    total = 0
+    for i in range(0, len(rows), batch_size):
+        batch = rows[i:i + batch_size]
+        batch_updated = 0
+        with transaction.atomic():
+            with connection.cursor() as cursor:
+                for feed_id, url, old_dt, new_dt in batch:
+                    cursor.execute(update_sql, [new_dt, feed_id, old_dt])
+                    if cursor.rowcount > 0:
+                        batch_updated += cursor.rowcount
+        total += batch_updated
+        click.echo('已修复 {} 条（累计 {}）'.format(batch_updated, total))
+        time.sleep(0.3)
+    click.echo('修复完成，共 {} 条'.format(total))
 
 
 @main.command()
