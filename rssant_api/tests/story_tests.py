@@ -149,6 +149,65 @@ class StoryTestCase(TransactionTestCase):
         self.assert_feed_total_storys(20)
         self.assert_total_story_infos(20)
 
+    def test_bulk_save_by_feed_keeps_story_published_range(self):
+        storys_10_20 = self.storys[10:20]
+        STORY_SERVICE.bulk_save_by_feed(
+            self.feed_id, storys_10_20, batch_size=10)
+        feed = Feed.get_by_pk(self.feed_id)
+        self.assertEqual(
+            feed.dt_first_story_published, storys_10_20[0]['dt_published'])
+        self.assertEqual(
+            feed.dt_latest_story_published, storys_10_20[-1]['dt_published'])
+
+        # 下一批只补入更旧的文章，最新发布时间不能被覆写回过去
+        storys_0_5 = self.storys[0:5]
+        STORY_SERVICE.bulk_save_by_feed(
+            self.feed_id, storys_0_5, batch_size=10)
+        feed = Feed.get_by_pk(self.feed_id)
+        self.assertEqual(
+            feed.dt_first_story_published, storys_0_5[0]['dt_published'])
+        self.assertEqual(
+            feed.dt_latest_story_published, storys_10_20[-1]['dt_published'])
+        self.assert_feed_total_storys(15)
+
+        storys_20_25 = self.storys[20:25]
+        STORY_SERVICE.bulk_save_by_feed(
+            self.feed_id, storys_20_25, batch_size=10)
+        feed = Feed.get_by_pk(self.feed_id)
+        self.assertEqual(
+            feed.dt_first_story_published, storys_0_5[0]['dt_published'])
+        self.assertEqual(
+            feed.dt_latest_story_published, storys_20_25[-1]['dt_published'])
+
+    def test_update_feed_dt_latest_story_published_command(self):
+        from click.testing import CliRunner
+        from rssant_cli.rss import main as cli_main
+
+        STORY_SERVICE.bulk_save_by_feed(
+            self.feed_id, self.storys[10:20], batch_size=10)
+        stale_dt = self.storys[0]['dt_published']
+        Feed.objects.filter(pk=self.feed_id).update(
+            dt_latest_story_published=stale_dt)
+
+        runner = CliRunner()
+        result = runner.invoke(
+            cli_main, ['update-feed-dt-latest-story-published', '--dry-run'])
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn('待修复 1 条', result.output)
+        self.assertEqual(
+            Feed.get_by_pk(self.feed_id).dt_latest_story_published, stale_dt)
+
+        result = runner.invoke(
+            cli_main,
+            ['update-feed-dt-latest-story-published', '--feeds', str(self.feed_id)],
+        )
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn('修复完成，共 1 条', result.output)
+        self.assertEqual(
+            Feed.get_by_pk(self.feed_id).dt_latest_story_published,
+            self.storys[19]['dt_published'],
+        )
+
     def test_update_story(self):
         storys_0_20 = self.storys[:20]
         modified = STORY_SERVICE.bulk_save_by_feed(

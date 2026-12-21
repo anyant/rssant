@@ -403,9 +403,24 @@ class StoryService:
                 FeedStoryStat.save_unique_ids_data(feed_id, unique_ids_data)
                 Story._update_feed_monthly_story_count(feed, new_common_storys)
                 feed.total_storys = new_total_storys
-                if feed.dt_first_story_published is None:
-                    feed.dt_first_story_published = new_common_storys[0].dt_published
-                feed.dt_latest_story_published = new_common_storys[-1].dt_published
+                # 下一批可能补入更旧的文章，汇总时间只能单调延伸，
+                # 不能被本批较旧文章覆写回过去。
+                published = [
+                    s.dt_published for s in new_common_storys if s.dt_published
+                ]
+                if published:
+                    first_dt = min(published)
+                    latest_dt = max(published)
+                    if (
+                        feed.dt_first_story_published is None
+                        or first_dt < feed.dt_first_story_published
+                    ):
+                        feed.dt_first_story_published = first_dt
+                    if (
+                        feed.dt_latest_story_published is None
+                        or latest_dt > feed.dt_latest_story_published
+                    ):
+                        feed.dt_latest_story_published = latest_dt
                 feed.save()
 
         return modified_common_storys
