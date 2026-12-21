@@ -204,6 +204,7 @@ class QueryUnreadBatchTestCase(TestCase):
             )
 
         item = dict(feed_id=self.feed_unionid, offset=199)
+        assert 'group' not in self._post([dict(feed_id=self.feed_unionid)]).json()['storys'][0]['feed']
         foreign = dict(item, feed_id=encode(self.user.id + 1, self.feed.id))
         assert post([item, foreign]).status_code == 403
         assert not UserStory.objects.exists()

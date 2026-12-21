@@ -47,17 +47,17 @@ def _story(row, rank):
 
 def render_custom_digest(meta, featured, others=(), *, template_html=None, digests=()):
     """返回单页 HTML。content_html 仅接受蚁阅接口已清洗的正文。"""
-    data = dict(meta)
-    data.setdefault("date", data.get("digest_date", ""))
+    data = {k: meta[k] for k in ("date", "title", "overview", "themes") if k in meta}
+    data.setdefault("date", meta.get("digest_date", ""))
     data.setdefault("title", "每日精选")
     data.update(
         date_display=data["date"],
         digests=digests,
         selected_count=len(featured),
-        candidate_count=int(data.get("candidate_count", len(featured) + len(others))),
-        read_minutes=int(data.get("read_minutes", 0)),
+        candidate_count=int(meta.get("candidate_count", len(featured) + len(others))),
+        read_minutes=int(meta.get("read_minutes", 0)),
     )
-    data["themes"] = data.get("themes") or json.loads(data.pop("themes_json", "[]"))
+    data["themes"] = data.get("themes") or json.loads(meta.get("themes_json", "[]"))
     data["featured"] = [_story(s, i) for i, s in enumerate(featured, 1)]
     data["others"] = [
         {k: s.get(k) for k in ("title", "category", "one_liner", "feed_title", "link")}

@@ -12,26 +12,32 @@ except ImportError:
 class RssantClient:
     def __init__(self, origin, token):
         self.base = origin.rstrip("/") + "/api/v1/"
-        self.headers = {
-            "Authorization": "Token " + token,
-            "Content-Type": "application/json",
-        }
+        self.headers = {"Authorization": "Token " + token}
 
-    def _request(self, path, payload):
+    def _request(self, method, path, body, content_type):
         url = self.base + path.lstrip("/")
+        headers = self.headers.copy()
+        if content_type:
+            headers["Content-Type"] = content_type
         if httpx:
-            response = httpx.post(url, json=payload, headers=self.headers, timeout=65)
+            try:
+                response = httpx.request(
+                    method, url, content=body, headers=headers, timeout=65
+                )
+            except httpx.HTTPError as exc:
+                raise RuntimeError(f"{path} {exc}") from exc
             return response.status_code, response.content
-        req = Request(url, data=json.dumps(payload).encode(), headers=self.headers)
+        req = Request(url, method=method, data=body, headers=headers)
         try:
             with urlopen(req, timeout=65) as response:
                 return response.status, response.read()
         except HTTPError as exc:
             return exc.code, exc.read()
 
-    def post(self, path, **payload):
+    def request(self, method, path, body=None, content_type=None):
+        """原始字节请求，支持 GET 文件导出和 multipart 上传。"""
         for attempt in range(3):
-            status, body = self._request(path, payload)
+            status, result = self._request(method, path, body, content_type)
             if status == 401:
                 raise PermissionError(
                     "401 令牌已失效，请到蚁阅「用 AI 阅读」重新复制提示词"
@@ -41,9 +47,15 @@ class RssantClient:
                 continue
             if status != 200:
                 raise RuntimeError(
-                    f"{path} HTTP {status} {body.decode('utf8', 'replace')[:300]}"
+                    f"{path} HTTP {status} {result.decode('utf8', 'replace')[:300]}"
                 )
-            return json.loads(body)
+            return result
+
+    def post(self, path, **payload):
+        data = self.request(
+            "POST", path, json.dumps(payload).encode(), "application/json"
+        )
+        return json.loads(data)
 
     def candidates(self, days, limit, fallback):
         items = self.post(

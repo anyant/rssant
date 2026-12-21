@@ -45,7 +45,7 @@ StorySchema = T.dict(
         id=T.feed_unionid,
         title=T.str.optional,
         group=T.str.optional,
-    ),
+    ).slim,
     offset=T.int,
     user=T.dict(
         id=T.int,

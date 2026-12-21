@@ -22,8 +22,7 @@ from rest_framework.schemas import get_schema_view
 from rest_framework_swagger.views import get_swagger_view
 
 from rssant_api.views.agent import (
-    agent_doc, ai_reading_doc, daily_digest_doc,
-    ai_reading_pyz,
+    agent_doc, ai_reading_doc, ai_reading_pyz, daily_digest_doc,
 )
 from rssant_config import CONFIG
 

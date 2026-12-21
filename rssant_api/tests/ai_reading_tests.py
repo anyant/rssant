@@ -36,7 +36,11 @@ class ReadingTests(SimpleTestCase):
         store.save_stories([story])
         item = dict(feed_id='abc', offset=1, why_pick='缓存</script>')
         payload = dict(date=day, candidate_count=1, featured=[item])
+        other = dict(story, offset=3, title='周报', content='要闻', link='https://example.org/3')
+        store.save_stories([other])
+        payload.update(others=[dict(feed_id='abc', offset=3)])
         store.save_digest(payload)
+        self.assertFalse(store.candidates([other]))
         store.save_digest(payload)
         self.assertFalse(store.candidates([story, dict(story, offset=2)]))
         for term in ['中', '缓存', '全表扫', 'SQLite 中文']:

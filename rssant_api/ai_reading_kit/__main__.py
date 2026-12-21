@@ -58,13 +58,9 @@ def feeds(client, store):
     for f in items:
         latest = f.get("dt_latest_story_published")
         health = "normal"
-        if f["status"] == "error":
+        if f["status"] == "error" or not latest or not f.get("total_storys"):
             health = "error"
-        elif (
-            latest
-            and datetime.fromisoformat(latest.replace("Z", "+00:00")).timestamp()
-            < cutoff
-        ):
+        elif datetime.fromisoformat(latest.replace("Z", "+00:00")).timestamp() < cutoff:
             health = "stale"
         counts[health] += 1
         result.append(
@@ -73,6 +69,9 @@ def feeds(client, store):
                 "title": f.get("title"),
                 "group": f.get("group"),
                 "health": health,
+                "status": f["status"],
+                "response_status": f.get("response_status"),
+                "dt_latest_story_published": latest,
             }
         )
     return {"total": len(items), "counts": counts, "feeds": result}

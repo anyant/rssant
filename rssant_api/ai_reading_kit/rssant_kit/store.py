@@ -161,18 +161,25 @@ class ReadingStore:
 
     def candidates(self, stories):
         since = (datetime.now(BEIJING).date() - timedelta(days=6)).isoformat()
-        recent = self.conn.execute(
-            """SELECT feed_id,offset,link FROM stories
-            WHERE digest_date>=? AND digest_type='featured'""",
-            (since,),
-        ).fetchall()
-        keys = {(r[0], r[1]) for r in recent}
-        links = {r[2] for r in recent}
+        # 每篇仅归属一期，不能让新一期覆盖往期导读。不同文章的同一链接只在近七天去重。
+        links = {
+            row[0]
+            for row in self.conn.execute(
+                "SELECT link FROM stories WHERE digest_date>=? AND digest_type='featured'",
+                (since,),
+            )
+        }
+        keys = set()
         result = []
         for item in stories:
             key = item["feed"]["id"], item["offset"]
             link = item.get("link")
             if key in keys or (link and link in links):
+                continue
+            if self.conn.execute(
+                "SELECT 1 FROM stories WHERE feed_id=? AND offset=? AND digest_date IS NOT NULL",
+                key,
+            ).fetchone():
                 continue
             keys.add(key)
             links.add(link)
