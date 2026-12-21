@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import subprocess
 import sys
 from datetime import date
@@ -68,6 +69,10 @@ class ReadingTests(SimpleTestCase):
             self.assertEqual(len(store.search(term)), 1)
         day = store.save_digest(dict(date='2026-12-21', featured=[],
                                      candidate_count=1, quick_reads=[item]))
+        with self.assertRaisesRegex(ValueError, 'one_liner'):
+            store.save_digest(dict(date=day, featured=[], candidate_count=1,
+                                   quick_reads=[dict(item, one_liner=' ')]))
+        self.assertFalse(store.noise_sources())
         page = render_digest(store, day)
         self.assertIn('"quick_reads":[{', page)
         self.assertIn('"title":"云端"', page)
@@ -95,7 +100,6 @@ class ReadingTests(SimpleTestCase):
 
     def test_upgrade_legacy_digest(self):
         from rssant_api.ai_reading_kit.rssant_kit.store import SCHEMA
-        import sqlite3
 
         with TemporaryDirectory() as folder:
             db = Path(folder) / 'old.db'

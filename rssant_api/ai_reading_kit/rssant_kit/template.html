@@ -120,6 +120,7 @@ html, body {
   background: var(--bg-paper);
   color: var(--text-body);
   font-family: var(--font-sans);
+  overflow-wrap: anywhere;
   font-size: 14px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -485,7 +486,7 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
-.article-meta span { white-space: nowrap; }
+.article-meta span { max-width: 100%; }
 
 /* AI 导读（精选）与 AI 摘要（速读） */
 .digest-block {
@@ -727,6 +728,36 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
     });
   }
 
+  function prepareProse(body, link) {
+    // 相对地址以文章原址为基准，页内脚注留在当前正文。
+    function resolveUrl(value) {
+      try { return new URL(value, link).href; } catch (e) { return value; }
+    }
+    body.querySelectorAll('a[href]').forEach(function (a) {
+      var href = a.getAttribute('href');
+      if (href.startsWith('#')) {
+        a.removeAttribute('target');
+        return;
+      }
+      a.href = resolveUrl(href);
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+    });
+    body.querySelectorAll('img').forEach(function (img) {
+      img.referrerPolicy = 'no-referrer';
+      img.loading = 'lazy';
+      var src = img.getAttribute('src');
+      if (src) img.src = resolveUrl(src);
+      img.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        if (!img.src) return;
+        lightboxImg.alt = img.alt;
+        lightboxImg.src = img.src;
+        lightbox.showModal();
+      });
+    });
+  }
+
   function renderArticle(id) {
     var idx = ALL_ITEMS.findIndex(function (x) { return x._id === id; });
     if (idx === -1) {
@@ -782,7 +813,7 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
 
     html += '<div class="section-rule">' + (s.summary_only ? '原文摘要' : showOrig ? '英文原文' : (hasOrig(s) ? '中文全文（AI 翻译）' : '完整正文')) + '</div>';
     if (s.audio_url) html += '<audio controls preload="none" src="' + esc(s.audio_url) + '"></audio>';
-    html += '<div class="prose" id="proseBody">' + (bodyHtml || '<p>暂无正文。</p>') + '</div>';
+    html += '<div class="prose" id="proseBody"></div>';
 
     var next = ALL_ITEMS[idx + 1];
     if (next) {
@@ -810,21 +841,10 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
         selectItem(nextBtn.getAttribute('data-next'), true);
       });
     }
-    var prose = document.getElementById('proseBody');
-    if (prose) {
-      prose.querySelectorAll('a').forEach(function (a) { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
-      prose.querySelectorAll('img').forEach(function (img) {
-        img.referrerPolicy = 'no-referrer';
-        img.loading = 'lazy';
-        img.addEventListener('click', function (ev) {
-          ev.preventDefault();
-          if (!img.src) return;
-          lightboxImg.alt = img.alt;
-          lightboxImg.src = img.src;
-          lightbox.showModal();
-        });
-      });
-    }
+    var prose = document.createElement('template');
+    prose.innerHTML = bodyHtml || '<p>暂无正文。</p>';
+    prepareProse(prose.content, s.link);
+    document.getElementById('proseBody').appendChild(prose.content);
   }
 
   function selectItem(id, openMobile) {

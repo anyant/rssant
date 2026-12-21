@@ -24,7 +24,7 @@ def plain_text(content):
     parser = Text()
     parser.feed(content or "")
     parser.close()
-    return " ".join(parser.parts).strip()
+    return " ".join(" ".join(parser.parts).split())
 
 
 SCHEMA = """
@@ -75,7 +75,9 @@ class ReadingStore:
             self.conn.execute("DELETE FROM feeds")
             self.conn.executemany(
                 """
-                INSERT INTO feeds(feed_id,title,url,group_name,status,dryness,dt_latest_story_published)
+                INSERT INTO feeds(
+                    feed_id,title,url,group_name,status,dryness,dt_latest_story_published
+                )
                 VALUES(?,?,?,?,?,?,?)
             """,
                 [
@@ -97,12 +99,15 @@ class ReadingStore:
 
     def noise_sources(self):
         """仅统计本地记录的近 30 天候选。"""
-        return [dict(row) for row in self.conn.execute("""
+        return [
+            dict(row)
+            for row in self.conn.execute("""
             SELECT feed_id, feed_title, count(*) AS candidates FROM stories
             WHERE first_seen_at >= datetime('now','-30 days')
-            GROUP BY feed_id HAVING count(CASE WHEN digest_type='featured' THEN 1 END)=0
+            GROUP BY feed_id HAVING count(digest_type)=0
             ORDER BY candidates DESC
-        """)]
+        """)
+        ]
 
     def _index(self, key):
         if not self.fts:
@@ -158,10 +163,13 @@ class ReadingStore:
                 fields = ",".join(data)
                 values = ",".join("?" for _ in data)
                 updates = ",".join(f"{k}=excluded.{k}" for k in data)
-                # 原文变化后不能继续展示或检索旧译文。
-                if "content" in item:
-                    updates += """,title_zh=CASE WHEN content_html=excluded.content_html THEN title_zh END,
-                        content_zh_html=CASE WHEN content_html=excluded.content_html THEN content_zh_html END"""
+                # 只比较本次返回的原文字段，元数据同步不能清掉未变化的译文。
+                changed = " OR ".join(
+                    f"{k} IS NOT excluded.{k}" for k in ("title", "content_html") if k in data
+                )
+                if changed:
+                    for field in ("title_zh", "content_zh_html"):
+                        updates += f",{field}=CASE WHEN {changed} THEN NULL ELSE {field} END"
                 self.conn.execute(
                     f"""INSERT INTO stories(feed_id,offset,{fields}) VALUES(?,?,{values})
                     ON CONFLICT(feed_id,offset) DO UPDATE SET {updates}""",
@@ -279,6 +287,11 @@ class ReadingStore:
             quick = payload.get("quick_reads", payload.get("others", []))
             for kind, items in (("featured", picks), ("quick", quick)):
                 for rank, item in enumerate(items, 1):
+                    if (
+                        kind == "quick" and "quick_reads" in payload
+                        and not (item.get("one_liner") or "").strip()
+                    ):
+                        raise ValueError("速读需要提供摘要 one_liner")
                     if item.get("summary_only"):
                         raise ValueError("仅有摘要，请补抓完整正文")
                     key = item["feed_id"], item["offset"]
