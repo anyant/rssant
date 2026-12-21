@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="sepia">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='120 120 784 784'%3E%3Cpath fill='%23788E9E' d='M873 150c0 200-16 445-147 576S349 873 149 873c0-200 17-444 149-575S674 150 874 150z'/%3E%3Cg transform='translate(350 350)' fill='%23fff'%3E%3Cpath d='M0 0c177 0 321 142 324 319v5h-54v-4C267 174 150 57 4 54H0V0z'/%3E%3Cpath d='M0 108c118 0 214 95 216 212v4h-54v-3c0-87-72-158-159-159H0v-54z'/%3E%3Ccircle cx='50' cy='274' r='50'/%3E%3C/g%3E%3C/svg%3E">
 <title>__PAGE_TITLE__</title>
@@ -25,91 +25,63 @@
 </script>
 <style>
 :root {
-  color-scheme: light dark;
-  --bg-sidebar: #F6F6F4;
-  --bg-card: #FFFFFF;
-  --bg-paper: #FFFFFF;
-  --bg-active: #EEF4F8;
-  --bg-hover: #EFEFEB;
-  --bg-digest: #F5F9F5;
-  --bg-quick-note: #F7F8FA;
-  --bg-code: #F4F5F6;
-  --border: #E7E7E2;
-  --border-subtle: #F0F0EC;
-  --text-strong: #1C1E21;
-  --text-body: #2E3136;
-  --text-muted: #6C737C;
-  --text-faint: #9AA0A8;
-  --accent: #52A856;
-  --accent-soft: rgba(82, 168, 86, 0.12);
-  --link: #2977B5;
-  --reading-size: 16px;
-  --font-sans: "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="sepia"]) {
-    --bg-sidebar: #161719;
-    --bg-card: #1F2226;
-    --bg-paper: #1C1E21;
-    --bg-active: #253039;
-    --bg-hover: #212428;
-    --bg-digest: #202822;
-    --bg-quick-note: #23262B;
-    --bg-code: #25282D;
-    --border: #2B2E33;
-    --border-subtle: #23262A;
-    --text-strong: #ECEDEF;
-    --text-body: #D2D6DC;
-    --text-muted: #8E96A0;
-    --text-faint: #646C76;
-    --accent: #66BB6A;
-    --accent-soft: rgba(102, 187, 106, 0.16);
-    --link: #6EB4EC;
-  }
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg-sidebar: #161719;
-  --bg-card: #1F2226;
-  --bg-paper: #1C1E21;
-  --bg-active: #253039;
-  --bg-hover: #212428;
-  --bg-digest: #202822;
-  --bg-quick-note: #23262B;
-  --bg-code: #25282D;
-  --border: #2B2E33;
-  --border-subtle: #23262A;
-  --text-strong: #ECEDEF;
-  --text-body: #D2D6DC;
-  --text-muted: #8E96A0;
-  --text-faint: #646C76;
-  --accent: #66BB6A;
-  --accent-soft: rgba(102, 187, 106, 0.16);
-  --link: #6EB4EC;
-}
-
-:root[data-theme="sepia"] {
   color-scheme: light;
-  --bg-sidebar: #EFECE3;
-  --bg-card: #FBF8F1;
-  --bg-paper: #F9F6EE;
-  --bg-active: #E6E1D3;
-  --bg-hover: #EAE5D9;
-  --bg-digest: #F0ECE0;
+  --bg-paper: #FAF7F0;
+  --bg-active: #EEF3E8;
+  --bg-hover: #F2EDE2;
+  --bg-control-active: #ECE6D9;
+  --bg-digest: #F1F4EA;
   --bg-quick-note: #F2EDE2;
   --bg-code: #EEE9DC;
-  --border: #E2DCCB;
-  --border-subtle: #EBE6D8;
+  --border: #E3DDD0;
+  --border-subtle: #ECE7DA;
   --text-strong: #28241D;
   --text-body: #3A342B;
   --text-muted: #766D5E;
   --text-faint: #9D9382;
   --accent: #4E9A51;
-  --accent-soft: rgba(78, 154, 81, 0.12);
   --link: #2C6B9E;
+  --reading-size: 16px;
+  --font-sans: "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-paper: #FFFFFF;
+  --bg-active: #EFF7F0;
+  --bg-hover: #F6F7F9;
+  --bg-control-active: #F0F2F4;
+  --bg-digest: #F4F9F5;
+  --bg-quick-note: #F6F7F9;
+  --bg-code: #F4F5F7;
+  --border: #E5E7EB;
+  --border-subtle: #ECEEF1;
+  --text-strong: #1A1D21;
+  --text-body: #2F343A;
+  --text-muted: #666E78;
+  --text-faint: #98A0AA;
+  --accent: #52A856;
+  --link: #2977B5;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-paper: #1C1E22;
+  --bg-active: #202D24;
+  --bg-hover: #23262B;
+  --bg-control-active: #2A2E35;
+  --bg-digest: #1F2922;
+  --bg-quick-note: #22262B;
+  --bg-code: #24282D;
+  --border: #2B2F36;
+  --border-subtle: #23272D;
+  --text-strong: #ECEDEF;
+  --text-body: #D2D6DC;
+  --text-muted: #8E96A0;
+  --text-faint: #646C76;
+  --accent: #66BB6A;
+  --link: #6EB4EC;
 }
 
 * { box-sizing: border-box; }
@@ -139,11 +111,11 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
   overflow: hidden;
 }
 
-/* 左栏：精选紧凑列表 + 速读卡片 */
+/* 左栏：精选与速读统一全宽列表 */
 .sidebar {
   width: clamp(340px, 27vw, 480px);
   flex-shrink: 0;
-  background: var(--bg-sidebar);
+  background: var(--bg-paper);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -166,9 +138,6 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
 .brand-mark { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .brand-mark svg { width: 24px; height: 24px; display: block; }
 .brand-logo-leaf { fill: #788E9E; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="sepia"]) .brand-logo-leaf { fill: #93A9B9; }
-}
 :root[data-theme="dark"] .brand-logo-leaf { fill: #93A9B9; }
 .brand-title { font-size: 15px; font-weight: 600; color: var(--text-strong); white-space: nowrap; }
 
@@ -210,7 +179,11 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
   color: var(--text-faint);
   white-space: nowrap;
 }
-.group-head + .quick-list { padding-top: 2px; }
+#grp-quick:not(:first-child) {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
 .group-name {
   font-size: 12px;
   font-weight: 600;
@@ -310,35 +283,29 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
   border-radius: 4px;
 }
 
-/* 速读无边框卡片区：依靠底色层次与留白区分，视觉与上方精选保持统一的柔和左侧强调 */
+/* 速读与精选统一全宽列表项外观，仅在摘要完整展开与留白尺寸上区分 */
 .quick-list {
-  padding: 2px 12px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  padding: 0;
+  display: block;
 }
 
 .quick-card {
   width: 100%;
   text-align: left;
-  background: var(--bg-card);
+  background: transparent;
   border: 0;
-  border-radius: 10px;
-  padding: 13px 15px;
+  border-bottom: 1px solid var(--border-subtle);
+  border-left: 3px solid transparent;
+  padding: 14px 16px;
   display: block;
-  overflow: hidden;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.035);
-  transition: background-color 0.12s ease, box-shadow 0.12s ease;
+  transition: background-color 0.12s ease;
 }
-.quick-card:hover {
-  background: var(--bg-hover);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-}
+.quick-card:hover { background: var(--bg-hover); }
 .quick-card.active {
   background: var(--bg-active);
-  box-shadow: inset 3px 0 0 var(--accent);
+  border-left-color: var(--accent);
 }
-.quick-card.visited:not(.active) .quick-title { color: var(--text-muted); font-weight: 500; }
+.quick-card.visited:not(.active) .quick-title { color: var(--text-muted); font-weight: 400; }
 
 .quick-meta {
   display: flex;
@@ -414,7 +381,7 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 .tool-btn:hover { background: var(--bg-hover); color: var(--text-strong); }
-.tool-btn.active { background: var(--bg-active); color: var(--text-strong); font-weight: 600; }
+.tool-btn.active { background: var(--bg-control-active); color: var(--text-strong); font-weight: 600; }
 .tool-btn + .tool-btn { border-left: 1px solid var(--border); }
 
 .tool-link {
@@ -462,7 +429,7 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
   color: var(--text-muted);
 }
 .lang-switch button.active {
-  background: var(--bg-active);
+  background: var(--bg-control-active);
   color: var(--text-strong);
   font-weight: 600;
 }
@@ -554,7 +521,7 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
   .empty-mobile { display: block; }
   .sidebar { width: 100%; border-right: 0; }
   .list-item.active { background: transparent; border-left-color: transparent; }
-  .quick-card.active { background: var(--bg-card); border-color: var(--border); }
+  .quick-card.active { background: transparent; border-left-color: transparent; }
   .reader { display: none; width: 100%; }
   .app.mobile-reading .sidebar { display: none; }
   .app.mobile-reading .reader { display: flex; }
@@ -608,8 +575,8 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
           <button type="button" class="tool-btn" id="fontUp" title="增大字号">A+</button>
         </div>
         <div class="tool-group" role="group" aria-label="阅读主题">
-          <button type="button" class="tool-btn" data-theme-btn="light" title="浅色">白</button>
           <button type="button" class="tool-btn" data-theme-btn="sepia" title="暖纸护眼">纸</button>
+          <button type="button" class="tool-btn" data-theme-btn="light" title="浅色">白</button>
           <button type="button" class="tool-btn" data-theme-btn="dark" title="暗夜">夜</button>
         </div>
         <a class="tool-link" id="originLink" href="#" target="_blank" rel="noopener noreferrer" hidden>访问原站 ↗</a>
@@ -866,8 +833,7 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
   });
 
   function syncThemeButtons() {
-    var cur = document.documentElement.dataset.theme ||
-      (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    var cur = document.documentElement.dataset.theme || 'sepia';
     document.querySelectorAll('[data-theme-btn]').forEach(function (b) {
       b.classList.toggle('active', b.getAttribute('data-theme-btn') === cur);
     });

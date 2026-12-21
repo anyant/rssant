@@ -74,6 +74,11 @@ class ReadingTests(SimpleTestCase):
                                    quick_reads=[dict(item, one_liner=' ')]))
         self.assertFalse(store.noise_sources())
         page = render_digest(store, day)
+        self.assertIn('data-theme="sepia"', page)
+        self.assertLess(
+            page.index('data-theme-btn="sepia"'),
+            page.index('data-theme-btn="light"'),
+        )
         self.assertIn('"quick_reads":[{', page)
         self.assertIn('"title":"云端"', page)
         self.assertIn('"title_orig":"Cloud"', page)
