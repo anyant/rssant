@@ -8,7 +8,7 @@ from pathlib import Path
 
 from rssant_kit import ReadingStore, RssantClient, render_all
 from rssant_kit.render import dates
-from rssant_kit.store import BEIJING
+from rssant_kit.store import BEIJING, plain_text
 
 
 def story_key(value):
@@ -30,6 +30,10 @@ def arguments():
     fetch = commands.add_parser("fetch", help="下载正文到 reading.db")
     fetch.add_argument("keys", type=story_key, nargs="+", metavar="feed_id:offset")
     fetch.add_argument("--fulltext", action="store_true")
+    translate = commands.add_parser("translate", help="保存文章的中文译文")
+    translate.add_argument("key", type=story_key, metavar="feed_id:offset")
+    translate.add_argument("--title-zh", required=True)
+    translate.add_argument("--html-file", type=Path, required=True)
     render = commands.add_parser("render", help="生成静态阅读页")
     source = render.add_mutually_exclusive_group()
     source.add_argument("--input", type=Path)
@@ -93,6 +97,13 @@ def run(args):
             json.dump(settings, fp)
         Path("preferences.md").touch(exist_ok=True)
         return {"origin": settings["origin"], "fts5": store.fts}
+    if command == "translate":
+        store.save_translation(
+            **args.key,
+            title_zh=args.title_zh,
+            content_zh_html=args.html_file.read_text(encoding="utf8"),
+        )
+        return args.key
     if command == "search":
         rows = store.search(args.keyword, args.limit)
         return {
@@ -125,24 +136,14 @@ def run(args):
     if command == "fetch":
         items = list(client.fetch(args.keys, args.fulltext))
         store.save_stories(items)
-        return {
-            "storys": [
-                {
-                    k: v
-                    for k, v in s.items()
-                    if k
-                    in (
-                        "feed",
-                        "offset",
-                        "title",
-                        "summary",
-                        "accept",
-                        "response_status",
-                    )
-                }
-                for s in items
-            ]
-        }
+        result = []
+        for item in items:
+            text = plain_text(item.get("content"))
+            fields = ("feed", "offset", "title", "summary", "accept", "response_status")
+            entry = {k: item[k] for k in fields if k in item}
+            entry.update(content_length=len(text), content_preview=text[:600])
+            result.append(entry)
+        return {"storys": result}
     if command == "mark-read":
         return client.post(
             "story.set_read_batch", storys=args.keys, is_read=not args.unread

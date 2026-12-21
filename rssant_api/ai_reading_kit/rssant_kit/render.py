@@ -17,6 +17,12 @@ def _story(row, rank):
     if not s.get("content_html"):
         s["content_html"] = html.escape(s.get("summary") or "")
         s["summary_only"] = True
+    if s.get("title_zh") and s.get("content_zh_html") and not s.get("summary_only"):
+        s["title_orig"], s["title"] = s["title"], s["title_zh"]
+        s["content_orig_html"], s["content_html"] = (
+            s["content_html"],
+            s["content_zh_html"],
+        )
     for field in ("link", "audio_url"):
         if urlsplit(s.get(field) or "").scheme not in ("https", "http"):
             s.pop(field, None)
@@ -26,6 +32,8 @@ def _story(row, rank):
         k: s.get(k)
         for k in (
             "rank",
+            "title_orig",
+            "content_orig_html",
             "title",
             "feed_title",
             "link",
@@ -45,24 +53,22 @@ def _story(row, rank):
     }
 
 
-def render_custom_digest(meta, featured, others=(), *, template_html=None, digests=()):
-    """返回单页 HTML。content_html 仅接受蚁阅接口已清洗的正文。"""
-    data = {k: meta[k] for k in ("date", "title", "overview", "themes") if k in meta}
-    data.setdefault("date", meta.get("digest_date", ""))
-    data.setdefault("title", "每日精选")
-    data.update(
-        date_display=data["date"],
+def render_custom_digest(
+    meta, featured, quick_reads=(), *, template_html=None, digests=(), others=None
+):
+    """返回单页 HTML。正文与译文须为可信的 HTML，others 兼容一期 SDK。"""
+    if others is not None:
+        quick_reads = others
+    data = dict(
+        date=meta.get("date", meta.get("digest_date", "")),
+        title=meta.get("title", "蚁阅·每日精选"),
         digests=digests,
-        selected_count=len(featured),
-        candidate_count=int(meta.get("candidate_count", len(featured) + len(others))),
-        read_minutes=int(meta.get("read_minutes", 0)),
+        candidate_count=int(
+            meta.get("candidate_count", len(featured) + len(quick_reads))
+        ),
+        featured=[_story(s, i) for i, s in enumerate(featured, 1)],
+        quick_reads=[_story(s, i) for i, s in enumerate(quick_reads, 1)],
     )
-    data["themes"] = data.get("themes") or json.loads(meta.get("themes_json", "[]"))
-    data["featured"] = [_story(s, i) for i, s in enumerate(featured, 1)]
-    data["others"] = [
-        {k: s.get(k) for k in ("title", "category", "one_liner", "feed_title", "link")}
-        for s in (_story(row, 0) for row in others)
-    ]
     template = template_html or pkgutil.get_data(__package__, "template.html").decode()
     encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace(
         "</", "<\\/"
@@ -93,7 +99,7 @@ def render_digest(
     return render_custom_digest(
         dict(meta),
         [r for r in rows if r["digest_type"] == "featured"],
-        [r for r in rows if r["digest_type"] == "others"],
+        [r for r in rows if r["digest_type"] in ("quick", "others")],
         template_html=template_html,
         digests=nav,
     )
