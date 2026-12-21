@@ -55,3 +55,63 @@ class ReadingTests(SimpleTestCase):
         store.save_digest(dict(payload, featured=[]))
         self.assertFalse(store.search('缓存'))
         self.assertIn('"featured":[]', render_digest(store, day))
+
+    def test_translation_and_quick_reads(self):
+        store = ReadingStore(':memory:')
+        item = dict(feed_id='abc', offset=1, one_liner='短讯')
+        story = dict(feed=dict(id='abc'), offset=1, title='Cloud',
+                     content='<p>Network</p>')
+        store.save_stories([story])
+        store.save_translation('abc', 1, '云端', '<p>数据传输</p>')
+        store.save_stories([story])
+        for term in ('Cloud', 'Network', '云端', '数据传输'):
+            self.assertEqual(len(store.search(term)), 1)
+        day = store.save_digest(dict(date='2026-12-21', featured=[],
+                                     candidate_count=1, quick_reads=[item]))
+        page = render_digest(store, day)
+        self.assertIn('"quick_reads":[{', page)
+        self.assertIn('"title":"云端"', page)
+        self.assertIn('"title_orig":"Cloud"', page)
+        self.assertIn(r'"content_orig_html":"<p>Network<\/p>"', page)
+        self.assertIn(r'"content_html":"<p>数据传输<\/p>"', page)
+        store.save_stories([dict(story, content='<p>Changed</p>')])
+        self.assertFalse(store.search('数据传输'))
+        self.assertNotIn('"title":"云端"', render_digest(store, day))
+
+    def test_missing_body(self):
+        store = ReadingStore(':memory:')
+        item = dict(feed_id='abc', offset=1, one_liner='摘要')
+        story = dict(feed=dict(id='abc'), offset=1, summary='摘要')
+        for content in (None, '', '<p> &nbsp; </p>'):
+            store.save_stories([dict(story, content=content)])
+            for kind in ('featured', 'quick_reads'):
+                payload = dict(date='2026-12-21', featured=[], candidate_count=1)
+                payload[kind] = [item]
+                with self.assertRaises(ValueError):
+                    store.save_digest(payload)
+            with self.assertRaises(ValueError):
+                store.save_translation('abc', 1, '标题', '<p>译文</p>')
+        self.assertFalse(store.conn.execute('SELECT * FROM digests').fetchall())
+
+    def test_upgrade_legacy_digest(self):
+        from rssant_api.ai_reading_kit.rssant_kit.store import SCHEMA
+        import sqlite3
+
+        with TemporaryDirectory() as folder:
+            db = Path(folder) / 'old.db'
+            conn = sqlite3.connect(db)
+            conn.executescript(SCHEMA)
+            conn.executescript("""
+                INSERT INTO digests(digest_date,title,candidate_count)
+                    VALUES('2026-12-20','旧刊',1);
+                INSERT INTO stories(feed_id,offset,title,summary,digest_type,digest_date)
+                    VALUES('a',2,'旧文章','仅有摘要','others','2026-12-20');
+            """)
+            conn.close()
+            for _ in range(2):
+                store = ReadingStore(db)
+                page = render_digest(store, '2026-12-20')
+                self.assertIn('"quick_reads":[{', page)
+                self.assertIn('"summary_only":true', page)
+                self.assertIn('"content_html":"仅有摘要"', page)
+                store.conn.close()

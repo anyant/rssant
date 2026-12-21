@@ -20,6 +20,13 @@ class Text(HTMLParser):
         self.parts.append(data)
 
 
+def plain_text(content):
+    parser = Text()
+    parser.feed(content or "")
+    parser.close()
+    return " ".join(parser.parts).strip()
+
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS feeds (
     feed_id TEXT PRIMARY KEY, title TEXT, url TEXT, group_name TEXT, status TEXT,
@@ -48,6 +55,10 @@ class ReadingStore:
         self.conn = sqlite3.connect(db_path)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
+        columns = {r["name"] for r in self.conn.execute("PRAGMA table_info(stories)")}
+        for name in ("title_zh", "content_zh_html"):
+            if name not in columns:
+                self.conn.execute(f"ALTER TABLE stories ADD COLUMN {name} TEXT")
         self.fts = True
         try:
             self.conn.execute(
@@ -86,15 +97,12 @@ class ReadingStore:
 
     def noise_sources(self):
         """仅统计本地记录的近 30 天候选。"""
-        return [
-            dict(row)
-            for row in self.conn.execute("""
+        return [dict(row) for row in self.conn.execute("""
             SELECT feed_id, feed_title, count(*) AS candidates FROM stories
             WHERE first_seen_at >= datetime('now','-30 days')
             GROUP BY feed_id HAVING count(CASE WHEN digest_type='featured' THEN 1 END)=0
             ORDER BY candidates DESC
-        """)
-        ]
+        """)]
 
     def _index(self, key):
         if not self.fts:
@@ -114,9 +122,12 @@ class ReadingStore:
                 "one_liner",
             )
         )
+        title = (row["title"] or "") + "\n" + (row["title_zh"] or "")
+        if row["content_zh_html"]:
+            body += "\n" + plain_text(row["content_zh_html"])
         self.conn.execute(
             "INSERT OR REPLACE INTO stories_fts(rowid,title,body) VALUES(?,?,?)",
-            (row["id"], tokens(row["title"] or ""), tokens(body)),
+            (row["id"], tokens(title), tokens(body)),
         )
 
     def save_stories(self, stories):
@@ -141,17 +152,16 @@ class ReadingStore:
                     if k in item
                 }
                 data.update(feed_title=feed.get("title"), feed_group=feed.get("group"))
-                if item.get("content"):
-                    parser = Text()
-                    parser.feed(item["content"])
-                    parser.close()
-                    data.update(
-                        content_html=item["content"],
-                        content_text=" ".join(parser.parts),
-                    )
+                if "content" in item:
+                    content = item["content"] or ""
+                    data.update(content_html=content, content_text=plain_text(content))
                 fields = ",".join(data)
                 values = ",".join("?" for _ in data)
                 updates = ",".join(f"{k}=excluded.{k}" for k in data)
+                # 原文变化后不能继续展示或检索旧译文。
+                if "content" in item:
+                    updates += """,title_zh=CASE WHEN content_html=excluded.content_html THEN title_zh END,
+                        content_zh_html=CASE WHEN content_html=excluded.content_html THEN content_zh_html END"""
                 self.conn.execute(
                     f"""INSERT INTO stories(feed_id,offset,{fields}) VALUES(?,?,{values})
                     ON CONFLICT(feed_id,offset) DO UPDATE SET {updates}""",
@@ -159,13 +169,27 @@ class ReadingStore:
                 )
                 self._index(key)
 
+    def save_translation(self, feed_id, offset, title_zh, content_zh_html):
+        if not title_zh.strip() or not plain_text(content_zh_html):
+            raise ValueError("请提供中文标题和正文译文")
+        key = feed_id, offset
+        with self.conn:
+            result = self.conn.execute(
+                """UPDATE stories SET title_zh=?, content_zh_html=?
+                WHERE feed_id=? AND offset=? AND content_text<>''""",
+                (title_zh.strip(), content_zh_html, *key),
+            )
+            if not result.rowcount:
+                raise ValueError(f"{key} 缺少原文，请先 fetch")
+            self._index(key)
+
     def candidates(self, stories):
         since = (datetime.now(BEIJING).date() - timedelta(days=6)).isoformat()
         # 每篇仅归属一期，不能让新一期覆盖往期导读。不同文章的同一链接只在近七天去重。
         links = {
             row[0]
             for row in self.conn.execute(
-                "SELECT link FROM stories WHERE digest_date>=? AND digest_type='featured'",
+                "SELECT link FROM stories WHERE digest_date>=?",
                 (since,),
             )
         }
@@ -206,6 +230,8 @@ class ReadingStore:
                 f"coalesce({k},'')"
                 for k in (
                     "title",
+                    "title_zh",
+                    "content_zh_html",
                     "summary",
                     "content_text",
                     "why_pick",
@@ -231,7 +257,7 @@ class ReadingStore:
                 VALUES(?,?,?,?,?,?,?)""",
                 (
                     day,
-                    payload.get("title", "每日精选"),
+                    payload.get("title", "蚁阅·每日精选"),
                     int(payload["candidate_count"]),
                     len(picks),
                     int(payload.get("read_minutes", 0)),
@@ -250,15 +276,17 @@ class ReadingStore:
             )
             for key in old:
                 self._index(key)
-            for kind in ("featured", "others"):
-                for rank, item in enumerate(payload.get(kind, []), 1):
+            quick = payload.get("quick_reads", payload.get("others", []))
+            for kind, items in (("featured", picks), ("quick", quick)):
+                for rank, item in enumerate(items, 1):
+                    if item.get("summary_only"):
+                        raise ValueError("仅有摘要，请补抓完整正文")
                     key = item["feed_id"], item["offset"]
                     result = self.conn.execute(
                         """UPDATE stories SET digest_date=?,digest_type=?,
                         digest_rank=?,category=?,why_pick=?,takeaways_json=?,digest_md=?,quote=?,
-                        one_liner=?,read_minutes=?,summary_only=? WHERE feed_id=? AND offset=?
-                        AND digest_date IS NULL AND (?='others' OR content_html IS NOT NULL
-                        OR (summary IS NOT NULL AND ?))""",
+                        one_liner=?,read_minutes=? WHERE feed_id=? AND offset=?
+                        AND digest_date IS NULL AND content_text<>''""",
                         (
                             day,
                             kind,
@@ -270,10 +298,7 @@ class ReadingStore:
                             item.get("quote"),
                             item.get("one_liner"),
                             int(item.get("read_minutes", 0)),
-                            item.get("summary_only", False),
                             *key,
-                            kind,
-                            item.get("summary_only", False),
                         ),
                     )
                     if not result.rowcount:
