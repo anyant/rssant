@@ -1,0 +1,85 @@
+import json
+import time
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+try:
+    import httpx
+except ImportError:
+    httpx = None
+
+
+class RssantClient:
+    def __init__(self, origin, token):
+        self.base = origin.rstrip("/") + "/api/v1/"
+        self.headers = {
+            "Authorization": "Token " + token,
+            "Content-Type": "application/json",
+        }
+
+    def _request(self, path, payload):
+        url = self.base + path.lstrip("/")
+        if httpx:
+            response = httpx.post(url, json=payload, headers=self.headers, timeout=65)
+            return response.status_code, response.content
+        req = Request(url, data=json.dumps(payload).encode(), headers=self.headers)
+        try:
+            with urlopen(req, timeout=65) as response:
+                return response.status, response.read()
+        except HTTPError as exc:
+            return exc.code, exc.read()
+
+    def post(self, path, **payload):
+        for attempt in range(3):
+            status, body = self._request(path, payload)
+            if status == 401:
+                raise PermissionError(
+                    "401 令牌已失效，请到蚁阅「用 AI 阅读」重新复制提示词"
+                )
+            if status in (429, 503) and attempt < 2:
+                time.sleep(attempt + 1)
+                continue
+            if status != 200:
+                raise RuntimeError(
+                    f"{path} HTTP {status} {body.decode('utf8', 'replace')[:300]}"
+                )
+            return json.loads(body)
+
+    def candidates(self, days, limit, fallback):
+        items = self.post(
+            "story.query_recent", days=days, limit=limit, unread_only=True
+        )["storys"]
+        if items or not fallback:
+            return items
+        feeds = self.post("feed.query")["feeds"]
+        for i in range(0, len(feeds), 50):
+            batch = [{"feed_id": f["id"], "limit": 3} for f in feeds[i : i + 50]]
+            items.extend(self.post("story.query_unread_batch", storys=batch)["storys"])
+            if len(items) >= limit:
+                break
+        return items[:limit]
+
+    def fetch(self, keys, fulltext=False):
+        if fulltext and len(keys) != 1:
+            raise ValueError("--fulltext 仅支持单篇")
+        for i in range(0, len(keys), 15):
+            batch = keys[i : i + 15]
+            result = self.post(
+                "story.query_batch",
+                storys=batch,
+                content=True,
+                detail=True,
+                content_format="html",
+            )
+            # 过期 offset 可能被接口改到保留窗口起点，不能拿其他文章代替。
+            found = {(s["feed"]["id"], s["offset"]): s for s in result["storys"]}
+            for key in batch:
+                item = found.get((key["feed_id"], key["offset"]))
+                if not item:
+                    raise ValueError(f"找不到文章 {key}")
+                if fulltext:
+                    response = self.post("story.fetch_fulltext", **key)
+                    item = response.get("story") or item
+                    item["accept"] = response.get("accept")
+                    item["response_status"] = response["response_status"]
+                yield item

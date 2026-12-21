@@ -194,3 +194,29 @@ class QueryUnreadBatchTestCase(TestCase):
             {'feed_id': feed2_unionid, 'limit': 2},
         ])
         assert len(self._offsets(response)) == 4
+
+    def test_batch_read(self):
+        def post(items, read=True):
+            return self.client.post(
+                '/api/v1/story.set_read_batch',
+                data=json.dumps(dict(storys=items, is_read=read)),
+                content_type='application/json',
+            )
+
+        item = dict(feed_id=self.feed_unionid, offset=199)
+        foreign = dict(item, feed_id=encode(self.user.id + 1, self.feed.id))
+        assert post([item, foreign]).status_code == 403
+        assert not UserStory.objects.exists()
+        assert post([]).status_code == post([item] * 201).status_code == 400
+        for _ in range(2):
+            result = post([item, item, dict(item, offset=300)])
+            assert result.json() == dict(num_updated=1)
+        assert UserStory.objects.get().is_read
+        UserFeed.objects.update(title='周刊', group='阅读', story_offset=200)
+        assert post([item], False).status_code == 200
+        assert not UserStory.objects.get().is_read
+        story = self.client.post(
+            '/api/v1/story.get', data=json.dumps(item), content_type='application/json',
+        ).json()
+        assert story['is_read']
+        assert story['feed'] == dict(id=self.feed_unionid, title='周刊', group='阅读')

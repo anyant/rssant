@@ -44,6 +44,7 @@ StorySchema = T.dict(
     feed=T.dict(
         id=T.feed_unionid,
         title=T.str.optional,
+        group=T.str.optional,
     ),
     offset=T.int,
     user=T.dict(
@@ -302,6 +303,20 @@ def story_set_read(
         feed_id, offset, is_read=is_read
     )
     return story.to_dict()
+
+
+@StoryView.post('story.set_read_batch')
+def story_set_read_batch(
+    request,
+    storys: T.list(T.dict(
+        feed_id=T.feed_unionid.object, offset=T.int.min(0),
+    )).minlen(1).maxlen(200),
+    is_read: T.bool.default(True),
+) -> T.dict(num_updated=T.int):
+    check_unionid(request.user, [item['feed_id'] for item in storys])
+    keys = {(item['feed_id'].feed_id, item['offset']) for item in storys}
+    count = UnionStory.set_read_batch(request.user.id, keys, is_read)
+    return dict(num_updated=count)
 
 
 @StoryView.post('story.query_unread_batch')

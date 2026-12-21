@@ -25,7 +25,7 @@ _DATE_LAST_HTML_SUMMARY = timezone.datetime(2020, 8, 1, tzinfo=timezone.utc)
 class UnionStory:
     def __init__(
         self, story, *, user_id, user_feed_id, user_story=None, detail=False,
-        story_offset=0, feed_title=None,
+        story_offset=0, feed_title=None, feed_group=None,
     ):
         self._story = story
         self._user_id = user_id
@@ -34,6 +34,7 @@ class UnionStory:
         self._detail = detail
         self._story_offset = story_offset or 0
         self._feed_title = feed_title
+        self._feed_group = feed_group
 
     @cached_property
     def id(self):
@@ -159,6 +160,8 @@ class UnionStory:
         feed = dict(id=self.feed_id)
         if self._feed_title:
             feed['title'] = self._feed_title
+        if self._feed_group:
+            feed['group'] = self._feed_group
         ret = dict(
             id=self.id,
             user=dict(id=self.user_id),
@@ -183,7 +186,7 @@ class UnionStory:
     def _check_user_feed_by_story_unionid(story_unionid, only_publish=False):
         user_id, feed_id, offset = story_unionid
         q = UserFeed.objects.select_related('feed').only(
-            'id', 'story_offset', 'feed__title',
+            'id', 'story_offset', 'title', 'group', 'feed__title',
         ).filter(
             user_id=user_id, feed_id=feed_id
         )
@@ -221,7 +224,8 @@ class UnionStory:
             user_story=user_story,
             detail=detail,
             story_offset=user_feed.story_offset,
-            feed_title=user_feed.feed.title,
+            feed_title=user_feed.title or user_feed.feed.title,
+            feed_group=user_feed.group,
         )
 
     @staticmethod
@@ -240,15 +244,17 @@ class UnionStory:
         if user_feeds:
             user_feeds_map = {x.feed_id: x.id for x in user_feeds}
             story_offsets = {x.feed_id: x.story_offset for x in user_feeds}
-            feed_titles = {x.feed_id: x.feed.title for x in user_feeds}
+            feed_titles = {x.feed_id: (x.title or x.feed.title) for x in user_feeds}
+            feed_groups = {x.feed_id: x.group for x in user_feeds}
         else:
             user_feeds_map = {x.feed_id: x.user_feed_id for x in user_storys}
             feed_ids = {story.feed_id for story in storys}
             feed_meta = UserFeed.objects.select_related('feed').filter(
                 user_id=user_id, feed_id__in=feed_ids
-            ).only('feed_id', 'story_offset', 'feed__title')
+            ).only('feed_id', 'story_offset', 'title', 'group', 'feed__title')
             story_offsets = {x.feed_id: x.story_offset for x in feed_meta}
-            feed_titles = {x.feed_id: x.feed.title for x in feed_meta}
+            feed_titles = {x.feed_id: (x.title or x.feed.title) for x in feed_meta}
+            feed_groups = {x.feed_id: x.group for x in feed_meta}
         ret = []
         for story in storys:
             user_story = user_storys_map.get((story.feed_id, story.offset))
@@ -268,6 +274,7 @@ class UnionStory:
                     detail=detail,
                     story_offset=story_offsets.get(story.feed_id, 0),
                     feed_title=feed_titles.get(story.feed_id),
+                    feed_group=feed_groups.get(story.feed_id),
                 )
             )
         return ret
@@ -331,8 +338,8 @@ class UnionStory:
         if only_publish:
             q = q.filter(is_publish=True)
         q = q.only(
-            'id', 'story_offset', 'feed_id', 'feed__id', 'feed__total_storys',
-            'feed__retention_offset',
+            'id', 'story_offset', 'feed_id', 'feed__title', 'feed__id', 'feed__total_storys',
+            'feed__retention_offset', 'title', 'group',
         )
         try:
             user_feed = q.get()
@@ -382,7 +389,7 @@ class UnionStory:
             q = q.filter(feed_id__in=feed_ids)
         q = q.only(
             'feed_id', 'story_offset', 'feed__id', 'feed__title',
-            'feed__total_storys', 'feed__retention_offset',
+            'feed__total_storys', 'feed__retention_offset', 'title', 'group',
         )
         user_feeds = list(q.all())
         if not user_feeds:
@@ -578,7 +585,7 @@ class UnionStory:
         if not story:
             story = Story.get_by_offset(feed_id, offset, detail=False)
         user_feed = UserFeed.objects.select_related('feed').only(
-            'id', 'user_id', 'feed_id', 'story_offset', 'feed__title',
+            'id', 'user_id', 'feed_id', 'story_offset', 'title', 'group', 'feed__title',
         ).get(
             user_id=user_id, feed_id=feed_id
         )
@@ -616,7 +623,8 @@ class UnionStory:
             user_story=user_story,
             detail=False,
             story_offset=user_feed.story_offset,
-            feed_title=user_feed.feed.title,
+            feed_title=user_feed.title or user_feed.feed.title,
+            feed_group=user_feed.group,
         )
         return union_story
 
@@ -655,7 +663,7 @@ class UnionStory:
         except Story.DoesNotExist:
             raise StoryNotFoundError()
         user_feed = UserFeed.objects.select_related('feed').only(
-            'id', 'user_id', 'feed_id', 'story_offset', 'feed__title',
+            'id', 'user_id', 'feed_id', 'story_offset', 'title', 'group', 'feed__title',
         ).get(
             user_id=user_id, feed_id=feed_id
         )
@@ -681,7 +689,8 @@ class UnionStory:
             user_story=user_story,
             detail=False,
             story_offset=user_feed.story_offset,
-            feed_title=user_feed.feed.title,
+            feed_title=user_feed.title or user_feed.feed.title,
+            feed_group=user_feed.group,
         )
         return union_story
 
@@ -689,3 +698,16 @@ class UnionStory:
     def set_read_by_feed_offset(feed_unionid, offset, is_read=True):
         story_unionid = StoryUnionId(*feed_unionid, offset)
         return UnionStory._set_read_by_id(story_unionid, is_read=is_read)
+
+    @classmethod
+    @transaction.atomic
+    def set_read_batch(cls, user_id, keys, is_read):
+        count = 0
+        for feed_id, offset in cls._validate_story_keys(user_id, keys):
+            try:
+                cls.set_read_by_feed_offset((user_id, feed_id), offset, is_read)
+            except StoryNotFoundError:
+                # 已超过保留期的文章不计入本批结果。
+                continue
+            count += 1
+        return count

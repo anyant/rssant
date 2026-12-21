@@ -1,4 +1,7 @@
+import io
 import os
+import zipapp
+from functools import lru_cache
 
 from django.http import HttpResponse
 
@@ -35,3 +38,21 @@ def ai_reading_doc(request):
 def daily_digest_doc(request):
     """兼容旧提示词链接，与 /docs/ai-reading.md 返回同一份指令内容。"""
     return _doc_response(request, AI_READING_DOC_PATH)
+
+
+@lru_cache(maxsize=1)
+def _reading_archive():
+    buffer = io.BytesIO()
+    zipapp.create_archive(
+        os.path.join(BASE_DIR, 'rssant_api', 'ai_reading_kit'),
+        buffer, compressed=True,
+        filter=lambda path: path.suffix in {'.py', '.html'},
+    )
+    return buffer.getvalue()
+
+
+def ai_reading_pyz(request):
+    response = HttpResponse(_reading_archive(), content_type='application/octet-stream')
+    response['Content-Disposition'] = 'attachment; filename="rssant.pyz"'
+    response['Cache-Control'] = 'public, max-age=300'
+    return response
