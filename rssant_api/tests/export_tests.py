@@ -310,4 +310,5 @@ class TokenAndAgentDocTestCase(TestCase):
         self.assertIn('## 发现订阅源', content)
         self.assertIn('## 添加订阅', content)
         self.assertIn('Authorization: Token <令牌>', content)
+        self.assertIn('http://testserver/docs/ai-reading.md', content)
         self.assertIn('http://testserver', content)

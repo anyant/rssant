@@ -5,8 +5,8 @@ from django.http import HttpResponse
 from rssant.settings import BASE_DIR
 
 AGENT_DOC_PATH = os.path.join(BASE_DIR, 'rssant_api', 'resources', 'agent.md')
-DAILY_DIGEST_DOC_PATH = os.path.join(
-    BASE_DIR, 'rssant_api', 'resources', 'daily-digest.md')
+AI_READING_DOC_PATH = os.path.join(
+    BASE_DIR, 'rssant_api', 'resources', 'ai-reading.md')
 
 
 def _read_doc(path: str) -> str:
@@ -27,6 +27,11 @@ def agent_doc(request):
     return _doc_response(request, AGENT_DOC_PATH)
 
 
+def ai_reading_doc(request):
+    """公开的 AI 阅读与每日精选指令，给用户的 AI 读取，不包含用户数据。"""
+    return _doc_response(request, AI_READING_DOC_PATH)
+
+
 def daily_digest_doc(request):
-    """公开的每日精选技能说明，给用户的 AI 读取，不包含用户数据。"""
-    return _doc_response(request, DAILY_DIGEST_DOC_PATH)
+    """兼容旧提示词链接，与 /docs/ai-reading.md 返回同一份指令内容。"""
+    return _doc_response(request, AI_READING_DOC_PATH)
