@@ -113,6 +113,14 @@ def run(args):
             ]
         }
     if command == "render":
+        reading = None
+        sync_error = None
+        if config.exists():
+            try:
+                signer = RssantClient(**json.loads(config.read_text(encoding="utf8")))
+                reading = {"api": signer.base, "sign": signer.sign_reading_token}
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                sync_error = str(exc)
         day = args.date
         if args.input:
             day = store.save_digest(json.loads(args.input.read_text(encoding="utf8")))
@@ -120,18 +128,23 @@ def run(args):
             day = next(iter(dates(store)), None)
         if args.input and not args.standalone:
             day = None  # 新的一期也要出现在每个往期页的导航中
-        return {
+        result = {
             "files": render_all(
-                store, args.out_dir, digest_date=day, standalone=args.standalone
-            )
+                store, args.out_dir, digest_date=day, standalone=args.standalone,
+                reading=reading,
+            ),
+            "sync": reading is not None,
         }
+        if sync_error:
+            result["sync_error"] = sync_error
+        return result
     client = RssantClient(**json.loads(config.read_text(encoding="utf8")))
     if command == "feeds":
         return feeds(client, store)
     if command == "candidates":
-        items = store.candidates(
-            client.candidates(args.days, args.limit, args.fallback_unread)
-        )
+        items = store.candidates(client.candidates(args.days, args.limit))
+        if not items and args.fallback_unread:
+            items = store.candidates(client.unread_candidates(args.limit))
         return {"total": len(items), "storys": items}
     if command == "fetch":
         items = list(client.fetch(args.keys, args.fulltext))

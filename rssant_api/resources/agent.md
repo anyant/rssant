@@ -139,7 +139,7 @@ Body: {"feed_id": "<unionid>", "offset": 0}
 - is_read 返回读者视角的真实已读：单篇已读，或 offset < story_offset（阅读位置之前），任一即已读。不需要客户端再拿 offset 判断。
 - unread_only=true 用同一口径过滤。
 - num_unread_storys 是订阅的累计未读数（总数 - 阅读位置 - 单篇已读），可能很大；不是当天新增。当天新增看 story.query_recent。
-- 标记：批量单篇已读 story.set_read_batch；单篇 story.set_read；推进阅读位置 feed.set_offset；全部已读 feed.set_all_readed。改数据前先确认（指南约定的例外见文末）。
+- 标记：批量单篇已读 story.set_read_batch；单篇 story.set_read；推进阅读位置 feed.set_offset；全部已读 feed.set_all_readed。改数据前先确认。
 - 单篇取消已读（story.set_read / story.set_read_batch is_read=false）只对阅读位置之后的文章有效；位置之前的仍算已读（阅读位置只增不减）。
 
 ## 标记
@@ -148,6 +148,10 @@ Body: {"feed_id": "<unionid>", "offset": 0}
 POST /story.set_read_batch
 Body: {"storys": [{"feed_id": "<unionid>", "offset": 0}], "is_read": true}
 一次最多 200 篇，返回 {"num_updated": N}。标记本期精选或多篇已读时优先使用，一次请求完成。
+
+### 阅读页标已读
+GET /reading.mark_read?feed_id=<unionid>&offset=0&token=<阅读页令牌>
+返回 {"num_updated": N}。token 由 rssant.pyz render 用用户令牌按文章签名并写入页面，只能把该篇标已读，用户重置令牌后失效；本地精选页打开文章时自动调用，不需要 AI 手动调用。
 
 ### 单篇已读
 POST /story.set_read
@@ -195,6 +199,6 @@ GET /feed/<feed_id>/export/stories
 - 正文：列表不带正文（前端列表页用 detail=true 取 10-20 篇，只需要摘要）；正文用 story.query_batch content=true 或 story.get。content 为空说明源只有摘要，用 summary 兜底，或用单篇 fetch_fulltext。
 - 错误返回 {"message": "..."} 或 {"detail": "..."}。
 - 401 表示令牌已失效。重置过就在 首页标题右侧 AI 图标 或 右上角菜单 →「用 AI 阅读」重新复制提示词；退出登录后需要先重新登录。
-- 改数据（改标题/分组、删除、导入、添加订阅、标已读、收藏）前先向用户确认；仅两处例外来自阅读指南：①订阅数为 0 首次初始化时直接添加 10 个公开源并在添加后列清单请用户确认；②成功交付本期精选与速读后，除非用户明确要求不标，默认将本期入选文章批量标为已读。
+- 改数据（改标题/分组、删除、导入、添加订阅、标已读、收藏）前先向用户确认；唯一例外是阅读指令里「订阅数为 0 首次初始化时直接添加 10 个公开源，并在添加后列清单请用户确认」。
 - 请求节奏：接口约 1 次/秒（突发 30 次），批量操作一次请求完成；遇到 503/429 等 1-2 秒重试，最多 2 次。
 - 完整接口：{origin}/docs/v1/（需登录）。

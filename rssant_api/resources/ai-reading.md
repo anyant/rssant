@@ -22,7 +22,7 @@
 ```text
 rssant-reading/
 ├── config.json          # 私有配置（origin、token，绝不写入 HTML 或外发）
-├── preferences.md       # 用户阅读偏好文档（关注领域、屏蔽主题、自动已读规则、出刊时间）
+├── preferences.md       # 用户阅读偏好文档（关注领域、屏蔽主题、出刊时间）
 ├── reading.db           # 本地 SQLite（3 张业务表 + 中文全文索引）
 ├── rssant.pyz           # 从 /docs/ai-reading/rssant.pyz 下载的 CLI + SDK 工具包
 ├── index.html           # 入口阅读页（始终展示最新一期，内置往期切换）
@@ -38,7 +38,7 @@ python3 rssant.pyz init --origin {origin} --token <用户令牌>
 
 数据边界：
 - **蚁阅服务端是订阅列表、未读状态、收藏状态与 RSS 抓取的唯一真相源**，每次选文实时调蚁阅接口，不把本地数据库当作未读缓存。
-- **`preferences.md`** 保存用户的自然语言阅读偏好与明确答复（例如是否自动标已读），方便用户随时直接查看和修改。
+- **`preferences.md`** 保存用户的自然语言阅读偏好与明确答复，方便用户随时直接查看和修改。
 - **`reading.db`** 只存结构化数据（3 张核心表：`feeds` 订阅健康快照、`stories` 文章元数据/原文/中文译文及精选/速读字段、`digests` 每期元信息；另配 `stories_fts` 虚表支撑毫秒级中文全文检索）。
 - **CLI 与 SDK 配合原则**：日常固定动作直接走 CLI；需要个性化组合（专题特刊网页、周报、收藏夹合集、噪音源分析、自定义筛选）时，直接写一小段 Python 脚本导入 `rssant_kit` SDK 灵活编排。
 
@@ -48,7 +48,7 @@ python3 rssant.pyz init --origin {origin} --token <用户令牌>
 
 先执行 `python3 rssant.pyz init` 初始化工作区，再执行 `python3 rssant.pyz feeds` 拉取用户当前订阅数量并刷新本地 `feeds` 表：
 
-- **订阅数 = 0**：先简短问用户 1–2 个关注领域问题（或结合已有对话对用户兴趣的了解），**优先从 `POST /discover.get` 挑选 10 个匹配兴趣的公开源**（这些源在蚁阅已验证就绪，导入后立即可读；不足时再补充你确信公开可访问的高质量 RSS 源），直接调用 `POST /feed.import` 批量添加（若有 `feed_creations`，用 `feed.get_creation` 跟进）。加完后列出名称、简介和链接清单请用户确认，说明不满意随时可以让你删改。与出刊默认标已读同属指南约定的例外。
+- **订阅数 = 0**：先简短问用户 1–2 个关注领域问题（或结合已有对话对用户兴趣的了解），**优先从 `POST /discover.get` 挑选 10 个匹配兴趣的公开源**（这些源在蚁阅已验证就绪，导入后立即可读；不足时再补充你确信公开可访问的高质量 RSS 源），直接调用 `POST /feed.import` 批量添加（若有 `feed_creations`，用 `feed.get_creation` 跟进）。加完后列出名称、简介和链接清单请用户确认，说明不满意随时可以让你删改。这是「改数据前先问」的唯一例外。
 - **订阅数 1–10 个**：结合已有订阅和关注领域，优先从 `discover.get` 挑选合适的新源，**只列推荐清单，等用户确认后再调用 `feed.import`**。
 - **订阅数 > 10 个**：不主动推荐新源，直接进入第一期每日精选（用户要求推荐时再推荐）。
 
@@ -153,14 +153,14 @@ python3 rssant.pyz render --input payload.json --out-dir .
 ```
 
 命令自动完成：写入 `digests` 与更新 `stories` 的精选/速读字段、按 `(feed_id, offset)` 自动关联完整原文与中文译文 HTML、生成纯静态零依赖的 `digests/YYYY-MM-DD.html` 与根目录 `index.html`（同步刷新往期切换下拉）。不传 `--input` 时（`python3 rssant.pyz render --all --out-dir .`）直接从 `reading.db` 重渲历史期号。
+命令会用 `config.json` 里的用户令牌为每篇文章签名一个专用已读令牌写入页面（只能把该篇标已读，用户重置令牌后失效，不写长期令牌）；输出 `sync: true` 表示页面支持打开文章时自动同步已读，`sync: false` 表示未启用（附 `sync_error`）。
 
 > **云端沙箱适配（如豆包 / WorkBuddy 云电脑）**：云端沙箱无法开本地 HTTP 服务，只能将静态 HTML 文件直接发给用户。此类环境加 `--standalone` 参数（`python3 rssant.pyz render --input payload.json --out-dir . --standalone`），生成完全自包含的单期静态 HTML（不带依赖同目录兄弟文件的往期下拉，避免点击 404），直接发给用户点开阅读即可。
 
-### 6. 交付与默认标已读
+### 6. 交付与本地页同步
 
 - 在对话里给出可直接点开的静态 HTML 路径或文件（本机给出 `index.html` 与 `digests/YYYY-MM-DD.html`，云端沙箱直接发送单期 HTML）以及 3–5 条精简速览，不在对话里粘贴全文。
-- **默认自动标已读**：成功生成并交付本期后，除非用户在 `preferences.md` 或当前对话中明确要求不要自动标已读，默认执行 `python3 rssant.pyz mark-read <feed_id:offset> ...`（调 `POST /story.set_read_batch`）将本期入选的精选与速读文章一次批量标为已读；未入选的文章不标已读。
-- 若用户明确表示不需要自动标已读，记入 `preferences.md`，后续不再自动标记。
+- **本地页同步已读**：`render` 输出 `sync: true` 时，用户打开本地页文章会自动标已读，未打开的文章保持未读；`sync: false` 时页面不含同步令牌，不影响离线阅读。
 
 ## 日常全链路交互（取代网页端操作）
 

@@ -49,6 +49,7 @@ def _gen_installed_apps():
         yield 'debug_toolbar'
     yield 'django_extensions'
     yield 'rest_framework'
+    yield 'corsheaders'
     yield 'rest_framework_swagger'
     yield 'rest_framework.authtoken'
     yield 'allauth'
@@ -71,6 +72,7 @@ def _gen_middleware():
     else:
         yield 'rssant.middleware.timer.RssantTimerMiddleware'
     yield 'django.middleware.security.SecurityMiddleware'
+    yield 'corsheaders.middleware.CorsMiddleware'
     yield 'whitenoise.middleware.WhiteNoiseMiddleware'
     yield 'django.contrib.sessions.middleware.SessionMiddleware'
     yield 'django.middleware.common.CommonMiddleware'
@@ -230,6 +232,12 @@ REST_FRAMEWORK = {
     # TODO: https://github.com/encode/django-rest-framework/issues/6809
     'DEFAULT_SCHEMA_CLASS': 'rest_framework.schemas.coreapi.AutoSchema',
 }
+
+# 仅本地精选页标已读接口允许跨域（GET 简单请求，无 Cookie/自定义头，不触发预检）
+CORS_URLS_REGEX = r'^/api/v1/reading\.mark_read$'
+CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_CREDENTIALS = False
+CORS_ALLOW_METHODS = ('GET',)
 
 # Django debug toolbar and X-Time header
 DEBUG_TOOLBAR_PANELS = [
