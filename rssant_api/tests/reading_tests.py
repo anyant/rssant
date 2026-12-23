@@ -49,6 +49,7 @@ class ReadingMarkReadTestCase(TransactionTestCase):
         ).count() == 1
 
     def test_invalid_token_and_message(self):
+        assert self.client.login(username='reading', password='test123456')
         response = self._get(2, token='bad-token')
         assert response.status_code == 401
         assert response['Access-Control-Allow-Origin'] == '*'
@@ -60,6 +61,9 @@ class ReadingMarkReadTestCase(TransactionTestCase):
         response = self._get(3, token=sign_reading_token(
             self.token.key, self.feed_unionid, 2))
         assert response.status_code == 401
+        response = self._get(1)
+        assert response.status_code == 200
+        assert response.json() == dict(num_updated=1)
 
     def test_reset_token_invalidates(self):
         old_sign = sign_reading_token(self.token.key, self.feed_unionid, 1)
@@ -94,10 +98,22 @@ class ReadingMarkReadTestCase(TransactionTestCase):
         other_unionid = encode(other.id, other_feed.id)
         response = self._get(1, feed_unionid=other_unionid)
         assert response.status_code == 401
+        own_signature = sign_reading_token(self.token.key, self.feed_unionid, 1)
+        response = self._get(1, token=own_signature, feed_unionid=other_unionid)
+        assert response.status_code == 401
         assert not UserStory.objects.filter(user_id=other.id).exists()
 
     def test_cors_only_reading_path(self):
         response = self.client.get('/health', HTTP_ORIGIN='null')
+        assert 'Access-Control-Allow-Origin' not in response
+        response = self.client.post(
+            '/api/v1/story.query_recent',
+            data='{}',
+            content_type='application/json',
+            HTTP_ORIGIN='null',
+            HTTP_AUTHORIZATION=f'Token {self.token.key}',
+        )
+        assert response.status_code == 200
         assert 'Access-Control-Allow-Origin' not in response
         response = self.client.get(
             '/api/v1/reading.mark_read',
