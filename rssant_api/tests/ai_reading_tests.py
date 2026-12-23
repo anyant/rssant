@@ -9,7 +9,12 @@ from zipfile import ZipFile
 
 from django.test import SimpleTestCase
 
-from rssant_api.ai_reading_kit.rssant_kit import ReadingStore, render_digest
+from rssant_api.ai_reading_kit.rssant_kit import (
+    ReadingStore,
+    RssantClient,
+    render_digest,
+)
+from rssant_api.ai_reading_kit.rssant_kit.reading_token import sign_reading_token
 
 
 class ReadingTests(SimpleTestCase):
@@ -124,3 +129,66 @@ class ReadingTests(SimpleTestCase):
                 self.assertIn('"summary_only":true', page)
                 self.assertIn('"content_html":"仅有摘要"', page)
                 store.conn.close()
+
+    def test_reading_sync_render(self):
+        store = ReadingStore(':memory:')
+        story = dict(feed=dict(id='abc', title='周刊'), offset=1, title='文章',
+                     link='https://example.org', content='<p>正文</p>')
+        store.save_stories([story])
+        store.save_digest(dict(date='2026-12-23', candidate_count=1,
+                               featured=[dict(feed_id='abc', offset=1)]))
+        token = sign_reading_token('user-token', 'abc', 1)
+        page = render_digest(store, '2026-12-23', reading={
+            'api': 'https://rssant.test/api/v1/',
+            'sign': lambda feed_id, offset: sign_reading_token(
+                'user-token', feed_id, offset),
+        })
+        self.assertIn('"reading_api":"https://rssant.test/api/v1/"', page)
+        self.assertIn(f'"read_token":"{token}"', page)
+        self.assertIn('"feed_id":"abc"', page)
+        self.assertIn('"offset":1', page)
+        self.assertNotIn('user-token', page)
+        plain = render_digest(store, '2026-12-23')
+        self.assertNotIn('"reading_api":', plain)
+        self.assertNotIn('"read_token":', plain)
+        with self.assertRaises(ValueError):
+            render_digest(store, '2026-12-23', reading={'api': 'https://x/'})
+
+    def test_candidates_api(self):
+        class FakeClient(RssantClient):
+            def __init__(self, recent=(), feeds=()):
+                super().__init__('https://example.org', 'token')
+                self.recent = list(recent)
+                self.feeds = list(feeds)
+                self.calls = []
+
+            def post(self, path, **payload):
+                self.calls.append((path, payload))
+                if path == 'story.query_recent':
+                    return {'storys': self.recent}
+                if path == 'feed.query':
+                    return {'feeds': self.feeds}
+                if path == 'story.query_unread_batch':
+                    return {'storys': [
+                        {'feed': {'id': x['feed_id']}, 'offset': i}
+                        for i, x in enumerate(payload['storys'])
+                    ]}
+                raise AssertionError(path)
+
+        client = FakeClient()
+        self.assertEqual(client.candidates(1, 200), [])
+        self.assertEqual([c[0] for c in client.calls], ['story.query_recent'])
+        feeds = [{'id': f'feed-{i}'} for i in range(51)]
+        client = FakeClient(feeds=feeds)
+        items = client.unread_candidates(3)
+        self.assertEqual(len(items), 3)
+        batch_calls = [c for c in client.calls if c[0] == 'story.query_unread_batch']
+        self.assertEqual(len(batch_calls), 1)
+        self.assertEqual(len(batch_calls[0][1]['storys']), 50)
+        client = FakeClient(feeds=feeds)
+        self.assertEqual(len(client.unread_candidates(60)), 51)
+        self.assertEqual(
+            [len(c[1]['storys']) for c in client.calls
+             if c[0] == 'story.query_unread_batch'],
+            [50, 1],
+        )

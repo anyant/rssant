@@ -536,6 +536,29 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
   .article-title { font-size: calc(var(--reading-size) + 5px); }
   .digest-block { padding: 14px 16px; }
 }
+
+.sync-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(560px, calc(100vw - 24px));
+  display: none;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--bg-paper);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
+  color: var(--text-strong);
+  font-size: 13px;
+  line-height: 1.5;
+  z-index: 50;
+}
+.sync-toast.show { display: flex; }
+.sync-toast button { flex-shrink: 0; color: var(--link); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -597,6 +620,8 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
   </div>
 </dialog>
 
+<div class="sync-toast" id="syncToast" role="status" aria-live="polite"><span id="syncToastText"></span><button type="button" id="syncToastAction">重试</button></div>
+
 <script id="digest-data" type="application/json">__DIGEST_JSON__</script>
 <script>
 (function () {
@@ -625,10 +650,108 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
   var currentId = ALL_ITEMS.length > 0 ? ALL_ITEMS[0]._id : '';
   var langMode = {}; // 按文章记住 zh / orig，默认 zh
   var visited = {};
+  var syncState = {};
+  var syncPending = {};
+  var inFlight = {};
+  var syncDisabled = false;
+  var permanentClosed = false;
   var savedListScroll = 0;
 
   function esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function toastBox() { return document.getElementById('syncToast'); }
+  function toastText() { return document.getElementById('syncToastText'); }
+  function toastAction() { return document.getElementById('syncToastAction'); }
+  function hideToast() { toastBox().classList.remove('show'); }
+
+  function showPermanentToast(message) {
+    if (permanentClosed) { hideToast(); return; }
+    toastText().textContent = message;
+    toastAction().textContent = '关闭';
+    toastBox().classList.add('show');
+  }
+
+  function updatePendingToast() {
+    if (syncDisabled) return;
+    var count = Object.keys(syncPending).length;
+    if (!count) { hideToast(); return; }
+    toastText().textContent = '有 ' + count + ' 篇已读未同步：网络不可用或服务暂时不可用';
+    toastAction().textContent = '重试';
+    toastBox().classList.add('show');
+  }
+
+  function permanentMessage(status, body) {
+    if (status === 401) {
+      return '已读同步已失效：请到蚁阅「用 AI 阅读」重新复制提示词给 AI，更新令牌后重新生成精选页';
+    }
+    var msg = body && (body.message || body.detail);
+    return '已读同步不可用' + (msg ? '：' + msg : '，请稍后让 AI 重新生成精选页');
+  }
+
+  function isRetryableStatus(status) {
+    return !status || status === 429 || status >= 500;
+  }
+
+  function requestMarkRead(item) {
+    var url = DATA.reading_api + 'reading.mark_read?feed_id=' + encodeURIComponent(item.feed_id) + '&offset=' + encodeURIComponent(item.offset) + '&token=' + encodeURIComponent(item.read_token);
+    return fetch(url, {method: 'GET', credentials: 'omit', keepalive: true}).then(function (response) {
+      return response.text().then(function (text) {
+        var body = null;
+        try { body = JSON.parse(text); } catch (e) {}
+        if (!response.ok) throw {status: response.status, body: body};
+        return body;
+      });
+    });
+  }
+
+  function markRead(item) {
+    if (!item || !DATA.reading_api || !item.feed_id || item.offset === undefined || !item.read_token || syncDisabled) {
+      return Promise.resolve();
+    }
+    if (syncState[item._id] === 'synced' || inFlight[item._id] || syncPending[item._id]) {
+      return Promise.resolve();
+    }
+    inFlight[item._id] = true;
+    syncState[item._id] = 'syncing';
+    return requestMarkRead(item).then(function () {
+      delete inFlight[item._id];
+      syncState[item._id] = 'synced';
+      delete syncPending[item._id];
+      var btn = sidebarList.querySelector('[data-item="' + item._id + '"]');
+      if (btn) btn.classList.add('visited');
+      updatePendingToast();
+    }).catch(function (err) {
+      delete inFlight[item._id];
+      var status = err && err.status ? err.status : 0;
+      var body = err && err.body ? err.body : null;
+      if (isRetryableStatus(status)) {
+        syncState[item._id] = 'pending';
+        syncPending[item._id] = item;
+        updatePendingToast();
+      } else {
+        syncDisabled = true;
+        syncPending = {};
+        syncState[item._id] = 'failed';
+        showPermanentToast(permanentMessage(status, body));
+      }
+    });
+  }
+
+  function retryPending() {
+    var items = Object.keys(syncPending).map(function (id) { return syncPending[id]; });
+    function next() {
+      if (!items.length || syncDisabled) {
+        updatePendingToast();
+        return;
+      }
+      var item = items.shift();
+      delete syncPending[item._id];
+      delete syncState[item._id];
+      markRead(item).then(next);
+    }
+    next();
   }
 
   function hasOrig(item) {
@@ -727,7 +850,7 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
     });
   }
 
-  function renderArticle(id) {
+  function renderArticle(id, markVisited) {
     var idx = ALL_ITEMS.findIndex(function (x) { return x._id === id; });
     if (idx === -1) {
       readerCrumb.textContent = DATA.date;
@@ -736,7 +859,7 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
       return;
     }
     var s = ALL_ITEMS[idx];
-    visited[s._id] = 1;
+    if (markVisited !== false) visited[s._id] = 1;
     var mode = langMode[s._id] || 'zh';
     var showOrig = mode === 'orig' && hasOrig(s);
 
@@ -823,6 +946,7 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
     currentId = id;
     renderArticle(id);
     renderSidebar();
+    markRead(ALL_ITEMS.find(function (item) { return item._id === id; }));
     readerScroll.scrollTop = 0;
     if (openMobile && window.innerWidth < 900) {
       app.classList.add('mobile-reading');
@@ -881,10 +1005,17 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
     }
   });
 
+  document.getElementById('syncToastAction').addEventListener('click', function () {
+    if (syncDisabled) { permanentClosed = true; hideToast(); return; }
+    retryPending();
+  });
   renderSwitcher();
   syncThemeButtons();
-  renderArticle(currentId);
+  renderArticle(currentId, window.innerWidth >= 900);
   renderSidebar();
+  if (window.innerWidth >= 900) {
+    markRead(ALL_ITEMS.find(function (item) { return item._id === currentId; }));
+  }
 })();
 </script>
 </body>

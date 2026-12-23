@@ -3,6 +3,8 @@ import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
+from .reading_token import sign_reading_token
+
 try:
     import httpx
 except ImportError:
@@ -12,7 +14,11 @@ except ImportError:
 class RssantClient:
     def __init__(self, origin, token):
         self.base = origin.rstrip("/") + "/api/v1/"
+        self.token = token
         self.headers = {"Authorization": "Token " + token}
+
+    def sign_reading_token(self, feed_id, offset):
+        return sign_reading_token(self.token, feed_id, offset)
 
     def _request(self, method, path, body, content_type):
         url = self.base + path.lstrip("/")
@@ -57,13 +63,14 @@ class RssantClient:
         )
         return json.loads(data)
 
-    def candidates(self, days, limit, fallback):
-        items = self.post(
+    def candidates(self, days, limit):
+        return self.post(
             "story.query_recent", days=days, limit=limit, unread_only=True
         )["storys"]
-        if items or not fallback:
-            return items
+
+    def unread_candidates(self, limit):
         feeds = self.post("feed.query")["feeds"]
+        items = []
         for i in range(0, len(feeds), 50):
             batch = [{"feed_id": f["id"], "limit": 3} for f in feeds[i : i + 50]]
             items.extend(self.post("story.query_unread_batch", storys=batch)["storys"])
