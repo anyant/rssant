@@ -44,7 +44,7 @@ class EmailTemplate:
             html = pynliner.fromString(html)
         return html
 
-    def send(self, sender, receiver, context):
+    def send(self, sender, receiver, context, raise_error=False):
         LOG.info(f'send email subject={self.subject!r} to {receiver}')
         context.setdefault('rssant_url', ENV_CONFIG.root_url)
         context.setdefault('rssant_email', ENV_CONFIG.smtp_username)
@@ -55,6 +55,8 @@ class EmailTemplate:
                       fail_silently=False, html_message=html)
         except SMTPException as ex:
             LOG.exception(f"failed to send email  subject={self.subject!r} to {receiver}: {ex}")
+            if raise_error:
+                raise
 
 
 EMAIL_CONFIRM_TEMPLATE = EmailTemplate(
@@ -67,4 +69,9 @@ RESET_PASSWORD_TEMPLATE = EmailTemplate(
     subject='[蚁阅] 重置密码',
     filename='reset_password.html',
     pre_inline_css=True,
+)
+
+DELETE_ACCOUNT_CODE_TEMPLATE = EmailTemplate(
+    subject='[蚁阅] 注销账号验证码',
+    filename='delete_account_code.html',
 )

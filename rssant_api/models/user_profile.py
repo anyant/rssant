@@ -2,6 +2,7 @@ import time
 from typing import Optional
 
 from django.contrib.auth.models import AbstractUser
+from django.db import transaction
 
 from rssant_common import timezone
 from rssant_common.ezrevenue import EZREVENUE_CLIENT
@@ -74,15 +75,21 @@ class UserProfile(Model):
         vip_info = EZREVENUE_CLIENT.call('customer.info', params)
         vip_balance = cls._get_vip_balance(vip_info)
         dt_vip_synced = timezone.now()
-        profile, _ = UserProfile.objects.update_or_create(
-            dict(
+        with transaction.atomic():
+            locked_user = User.objects.select_for_update().filter(
+                pk=user.id
+            ).first()
+            if not locked_user or not locked_user.is_active:
+                return None
+            profile, _ = UserProfile.objects.update_or_create(
+                dict(
+                    user_id=user.id,
+                    vip_balance=vip_balance,
+                    vip_info=vip_info,
+                    dt_vip_synced=dt_vip_synced,
+                ),
                 user_id=user.id,
-                vip_balance=vip_balance,
-                vip_info=vip_info,
-                dt_vip_synced=dt_vip_synced,
-            ),
-            user_id=user.id,
-        )
+            )
         return profile
 
     @classmethod

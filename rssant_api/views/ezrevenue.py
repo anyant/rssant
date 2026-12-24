@@ -16,4 +16,6 @@ def ezrevenue_customer_info(
         return Response(status=501)
     user: AbstractUser = request.user
     profile = UserProfile.sync_vip_info(user=user)
+    if profile is None:
+        return Response({'message': '账号不可用'}, status=403)
     return profile.vip_info
