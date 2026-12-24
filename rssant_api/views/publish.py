@@ -1,11 +1,11 @@
 import logging
-import re
 
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny
 from validr import Invalid
 
 from django_rest_validr import RestRouter, T
+from rssant_api.activity import RE_PUBLISH_API
 from rssant_api.models.user_publish import UserPublish
 from rssant_common.validator import compiler as schema_compiler
 from rssant_config import CONFIG
@@ -34,8 +34,6 @@ def on_publish_info(request) -> UserPublishSchema:
 
 
 validate_publish_unionid = schema_compiler.compile(T.publish_unionid.object)
-
-RE_PUBLISH_API = re.compile(r'^/api/[^/]+/publish\.', re.I)
 
 
 def _is_publish_api(request):

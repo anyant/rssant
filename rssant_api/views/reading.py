@@ -1,4 +1,5 @@
 import hmac
+import time
 
 from django.contrib.auth import get_user_model
 from django_rest_validr import RestRouter, T
@@ -6,6 +7,7 @@ from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
+from rssant_api.activity import record_reading_mark_read
 from rssant_api.ai_reading_kit.rssant_kit.reading_token import sign_reading_token
 from rssant_api.models import UnionStory, UserFeed, UserStory
 from rssant_common.unionid import encode as encode_unionid
@@ -31,6 +33,7 @@ def reading_mark_read(
     token: T.str,
 ) -> T.dict(num_updated=T.int):
     """本地精选页打开文章时同步已读（单篇 HMAC 令牌，无 Cookie/长期令牌）。"""
+    t_begin = time.monotonic()
     user_id, feed_id_value = feed_id
     feed_unionid = encode_unionid(user_id, feed_id_value)
     user = get_user_model().objects.filter(
@@ -51,8 +54,15 @@ def reading_mark_read(
             user_id=user_id, feed_id=feed_id_value, offset=offset, is_read=True
         ).exists()
     if already_read:
-        return dict(num_updated=0)
-    count = UnionStory.set_read_batch(
-        user_id, {(feed_id_value, offset)}, is_read=True
+        count = 0
+    else:
+        count = UnionStory.set_read_batch(
+            user_id, {(feed_id_value, offset)}, is_read=True
+        )
+    record_reading_mark_read(
+        request,
+        user_id=user_id,
+        num_updated=count,
+        duration_ms=round((time.monotonic() - t_begin) * 1000),
     )
     return dict(num_updated=count)

@@ -98,6 +98,9 @@ class EnvConfig(ConfigModel):
     analytics_plausible_enable: str = T.bool.default(False)
     analytics_plausible_url: str = T.str.optional
     analytics_plausible_domain: str = T.str.optional
+    # analytics rum (Tencent Cloud RUM / Aegis)
+    analytics_rum_enable: bool = T.bool.default(False)
+    analytics_rum_id: str = T.str.optional
     # ezrevenue
     ezrevenue_enable: bool = T.bool.default(False)
     ezrevenue_project_id: str = T.str.optional

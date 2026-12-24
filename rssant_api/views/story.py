@@ -5,6 +5,14 @@ import requests
 from rest_framework.response import Response
 
 from django_rest_validr import RestRouter, T
+from rssant_api.activity import (
+    CLIENT_AI,
+    CLIENT_WEB,
+    detect_client,
+    get_real_ip,
+    is_publish_api,
+    record_daily_activity,
+)
 from rssant_api.api_service import API_SERVICE
 from rssant_api.export import build_favorites_zip, export_response
 from rssant_api.models import (
@@ -187,6 +195,8 @@ def story_query_batch(
         for x in storys:
             if x.get('content'):
                 x['content'] = story_html_to_markdown(x['content'])
+    if storys and detect_client(request) == CLIENT_AI:
+        record_daily_activity(request.user.id, ai_article=len(storys))
     return dict(
         total=len(storys),
         size=len(storys),
@@ -225,6 +235,10 @@ def story_get_by_offset(
             return Response({'message': str(ex)}, status=400)
         except ConcurrentUpdateError as ex:
             LOG.error(f'ConcurrentUpdateError: story set_readed {ex}', exc_info=ex)
+        if (not is_publish_api(request.path)) and detect_client(request) == CLIENT_WEB:
+            record_daily_activity(
+                user.id, web_read=1, last_ip=get_real_ip(request),
+            )
     image_token = ImageToken(
         referrer=story.link,
         feed=feed_id.feed_id,
@@ -302,6 +316,10 @@ def story_set_read(
     story = UnionStory.set_read_by_feed_offset(
         feed_id, offset, is_read=is_read
     )
+    if is_read and detect_client(request) == CLIENT_WEB:
+        record_daily_activity(
+            request.user.id, web_read=1, last_ip=get_real_ip(request),
+        )
     return story.to_dict()
 
 

@@ -56,28 +56,104 @@ CLARITY_SCRIPT = Template(
 )
 
 
+RUM_SCRIPT = Template(
+    r'''
+(function () {
+    var KEY = 'RSSANT_UTM_SOURCE';
+    function normalizeSource(value) {
+        var code = String(value || '').trim().toLowerCase();
+        return /^[a-z0-9_-]{1,32}$/.test(code) ? code : '';
+    }
+    function resolveSource() {
+        var fromUrl = '';
+        try {
+            fromUrl = normalizeSource(new URLSearchParams(location.search).get('utm_source'));
+        } catch (ex) {
+            fromUrl = '';
+        }
+        var stored = '';
+        try {
+            stored = normalizeSource(sessionStorage.getItem(KEY));
+        } catch (ex) {
+            stored = '';
+        }
+        if (fromUrl) {
+            try {
+                sessionStorage.setItem(KEY, fromUrl);
+            } catch (ex) {}
+            return fromUrl;
+        }
+        return stored || 'direct';
+    }
+    function flush() {
+        var queue = window.__RSSANT_RUM_QUEUE || [];
+        window.__RSSANT_RUM_QUEUE = [];
+        for (var i = 0; i < queue.length; i++) {
+            try {
+                window.aegis.reportEvent(queue[i]);
+            } catch (ex) {}
+        }
+    }
+    function init() {
+        if (typeof window.Aegis !== 'function') {
+            return;
+        }
+        if (!window.aegis) {
+            window.aegis = new window.Aegis({
+                id: '${rum_id}',
+                hostUrl: 'https://rumt-zh.com',
+                spa: true,
+                reportApiSpeed: true,
+                reportAssetSpeed: true,
+                ext1: resolveSource(),
+            });
+        }
+        flush();
+    }
+    try {
+        if (typeof window.Aegis === 'function') {
+            init();
+        } else {
+            var script = document.createElement('script');
+            script.src = 'https://tam.cdn-go.cn/aegis-sdk/latest/aegis.min.js';
+            script.async = true;
+            script.onload = init;
+            script.onerror = function () {};
+            var first = document.getElementsByTagName('script')[0];
+            first.parentNode.insertBefore(script, first);
+        }
+    } catch (ex) {}
+})();
+'''.strip()
+)
+
+
 class AnalyticsScript:
 
     def generate(self, request_domain=None):
+        script = None
         if CONFIG.analytics_google_enable:
-            return self.generate_google(
+            script = self.generate_google(
                 tracking_id=CONFIG.analytics_google_tracking_id,
             )
-        if CONFIG.analytics_plausible_enable:
-            return self.generate_plausible(
+        elif CONFIG.analytics_plausible_enable:
+            script = self.generate_plausible(
                 url=CONFIG.analytics_plausible_url,
                 domain=CONFIG.analytics_plausible_domain,
                 request_domain=request_domain,
             )
-        if CONFIG.analytics_baidu_tongji_enable:
-            return self.generate_baidu_tongji(
+        elif CONFIG.analytics_baidu_tongji_enable:
+            script = self.generate_baidu_tongji(
                 tracking_id=CONFIG.analytics_baidu_tongji_id,
             )
-        if CONFIG.analytics_clarity_enable:
-            return self.generate_clarity(
+        elif CONFIG.analytics_clarity_enable:
+            script = self.generate_clarity(
                 code=CONFIG.analytics_clarity_code,
             )
-        return None
+        if CONFIG.analytics_rum_enable and CONFIG.analytics_rum_id:
+            rum_script = self.generate_rum(rum_id=CONFIG.analytics_rum_id)
+            script = (script + '\n' + rum_script) if script else rum_script
+        return script
 
     @staticmethod
     def generate_google(tracking_id):
@@ -109,3 +185,11 @@ class AnalyticsScript:
         >>> assert AnalyticsScript.generate_clarity('123456')
         """
         return CLARITY_SCRIPT.render(code=code)
+
+    @staticmethod
+    def generate_rum(rum_id):
+        """
+        >>> script = AnalyticsScript.generate_rum('test-id')
+        >>> assert 'test-id' in script and 'utm_source' in script
+        """
+        return RUM_SCRIPT.render(rum_id=rum_id)
