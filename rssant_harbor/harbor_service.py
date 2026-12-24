@@ -1,6 +1,7 @@
 import logging
 import time
 
+from django.contrib.auth.models import User
 from django.db import transaction
 from django.utils import timezone
 from validr import T
@@ -67,6 +68,15 @@ class HarborService:
                 feed_creation = FeedCreation.get_by_pk(feed_creation_id)
             except FeedCreation.DoesNotExist:
                 LOG.warning(f'feed creation {feed_creation_id} not exists')
+                return
+            user = User.objects.select_for_update().filter(
+                pk=feed_creation.user_id
+            ).first()
+            if not user or not user.is_active:
+                LOG.warning(
+                    f'skip feed creation {feed_creation_id} for inactive user '
+                    f'{feed_creation.user_id}'
+                )
                 return
             if feed_creation.status == FeedStatus.READY:
                 LOG.info(f'feed creation {feed_creation_id} is ready')

@@ -12,6 +12,7 @@ from .views.publish import PublishView
 from .views.reading import ReadingView
 from .views.story import StoryView
 from .views.user import UserAuthView, UserView
+from .views.user_delete import UserDeleteView
 from .views.user_publish import UserPublishView
 
 
@@ -27,6 +28,7 @@ def _gen_urlpatterns():
         yield path('', include(ReadingView.urls))
         yield path('', include(UserView.urls))
         yield path('', include(UserAuthView.urls))
+        yield path('', include(UserDeleteView.urls))
         yield path('', include(PublishView.urls))
         yield path('', include(UserPublishView.urls))
         yield path('', include(EzrevenueView.urls))

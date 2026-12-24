@@ -47,6 +47,11 @@ class RssantOAuth2CallbackView(RssantOAuth2View, OAuth2CallbackView):
     """RssantOAuth2CallbackView"""
 
     def dispatch(self, request, *args, **kwargs):
+        # 注销账号的 GitHub 重新授权回调，在进入正常登录流程前分流
+        from rssant_api.views.user_delete import handle_github_delete_callback
+        delete_response = handle_github_delete_callback(request, self.adapter)
+        if delete_response is not None:
+            return delete_response
         response = super().dispatch(request, *args, **kwargs)
         # 少数浏览器不接受跨站回调写回的 session cookie，前端拿不到登录态。
         # 登录成功后把 DRF token 放进 URL fragment，供前端首方读取。
