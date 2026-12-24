@@ -4,6 +4,12 @@ from django.http.response import HttpResponse
 from rest_framework.response import Response
 
 from django_rest_validr import RestRouter, T
+from rssant_api.activity import (
+    CLIENT_WEB,
+    detect_client,
+    get_real_ip,
+    record_daily_activity,
+)
 from rssant_api.api_service import API_SERVICE
 from rssant_api.export import (
     ExportTooFrequent,
@@ -14,7 +20,7 @@ from rssant_api.export import (
     release_export_cooldown,
 )
 from rssant_api.feed_helper import group_id_of, render_opml
-from rssant_api.models import FeedCreation, FeedImportItem, UnionFeed
+from rssant_api.models import FeedCreation, FeedImportItem, UnionFeed, UserFeed
 from rssant_api.models.errors import FeedNotFoundError, FeedStoryOffsetError
 from rssant_api.models.feed import FeedDetailSchema
 from rssant_common.helper import timer
@@ -261,10 +267,21 @@ def feed_set_offset(
     offset: T.int.min(0).optional,
 ) -> FeedSchema:
     check_unionid(request.user, id)
+    is_web = detect_client(request) == CLIENT_WEB
+    old_offset = None
+    if is_web:
+        old_offset = UserFeed.objects.filter(
+            user_id=id.user_id, feed_id=id.feed_id
+        ).values_list('story_offset', flat=True).first()
     try:
         feed = UnionFeed.set_story_offset(id, offset)
     except FeedStoryOffsetError as ex:
         return Response({'message': str(ex)}, status=400)
+    if (is_web and offset and old_offset is not None
+            and offset == old_offset + 1 and feed.story_offset == offset):
+        record_daily_activity(
+            request.user.id, web_read=1, last_ip=get_real_ip(request),
+        )
     return feed.to_dict()
 
 

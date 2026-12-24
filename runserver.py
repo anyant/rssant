@@ -31,6 +31,7 @@ def gunicorn_main():
         '--access-logfile=-',
         '--error-logfile=-',
         '--log-level=info',
+        '--access-logformat=%(h)s %(l)s %(u)s %(t)s "%(m)s %(U)s %(H)s" %(s)s %(b)s "%(f)s" "%(a)s"',
         'rssant.wsgi',
     ]
     os.execvp('gunicorn', gunicorn_argv)

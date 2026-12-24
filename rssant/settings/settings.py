@@ -78,6 +78,7 @@ def _gen_middleware():
     yield 'django.middleware.common.CommonMiddleware'
     yield 'django.middleware.csrf.CsrfViewMiddleware'
     yield 'django.contrib.auth.middleware.AuthenticationMiddleware'
+    yield 'rssant.middleware.access.RssantAccessLogMiddleware'
     yield 'django.contrib.messages.middleware.MessageMiddleware'
     yield 'django.middleware.clickjacking.XFrameOptionsMiddleware'
 
