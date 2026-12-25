@@ -54,7 +54,7 @@ class RssantClient:
         """原始字节请求，支持 GET 文件导出和 multipart 上传。"""
         for attempt in range(3):
             status, result, headers = self._request(method, path, body, content_type)
-            notice = headers.get("X-Rssant-Notice")
+            notice = headers.get("X-Rssant-Notice") or headers.get("x-rssant-notice")
             if notice:
                 print("蚁阅工具包有新版本，请同时升级工具包和阅读指南。\n工具包路径 /docs/ai-reading/rssant.pyz\n阅读指南路径 /docs/ai-reading.md", file=__import__("sys").stderr)
             if status == 401:
