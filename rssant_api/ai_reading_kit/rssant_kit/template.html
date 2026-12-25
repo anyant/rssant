@@ -524,6 +524,7 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
 /* The whole issue remains readable until enhancement succeeds. */
 .app:not(.ready) .reader-bar, .app:not(.ready) .lang-switch,
 .ready .origin, .ready .reader-column > article:not(.current),
+.ready article:not(.show-original) > .original,
 .ready .original > summary, .ready .original > .article-title,
 .ready .show-original > .prose, .return-list { display: none; }
 .app:not(.ready) .reader-column { padding-top: 0; }
@@ -784,7 +785,7 @@ details.digest-select { position: relative; }
     if (!details) return;
     var title = article.querySelector('.article-head .article-title');
     var other = details.querySelector('.article-title');
-    if (details.open !== original) {
+    if (article.classList.contains('show-original') !== original) {
       article.querySelectorAll('.prose audio, .prose video').forEach(function (media) { media.pause(); });
       var text = title.textContent;
       title.textContent = other.textContent;
