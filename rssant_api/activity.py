@@ -77,26 +77,27 @@ def log_access(*, user_id, client, ip, method, path, status, duration_ms):
 
 
 def record_daily_activity(user_id, *, web_read=0, ai_request=0, ai_article=0,
-                          ai_read=0, last_ip=None, dt=None):
+                          ai_read=0, last_ip=None, ai_app=None, dt=None):
     """按 (user_id, dt) 累加每日活动计数；写表失败只记错误日志，不影响接口响应。"""
     dt = dt or current_dt()
     table = UserDailyActivity._meta.db_table
     sql = f'''
         INSERT INTO {table}
             (user_id, dt, web_read_count, ai_request_count, ai_article_count,
-             ai_read_count, last_ip)
-        VALUES (%s, %s, %s, %s, %s, %s, %s)
+             ai_read_count, last_ip, ai_app)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
         ON CONFLICT (user_id, dt) DO UPDATE SET
             web_read_count = {table}.web_read_count + EXCLUDED.web_read_count,
             ai_request_count = {table}.ai_request_count + EXCLUDED.ai_request_count,
             ai_article_count = {table}.ai_article_count + EXCLUDED.ai_article_count,
             ai_read_count = {table}.ai_read_count + EXCLUDED.ai_read_count,
-            last_ip = COALESCE(EXCLUDED.last_ip, {table}.last_ip)
+            last_ip = COALESCE(EXCLUDED.last_ip, {table}.last_ip),
+            ai_app = COALESCE(EXCLUDED.ai_app, {table}.ai_app)
     '''
     try:
         with connection.cursor() as cursor:
             cursor.execute(sql, [
-                user_id, dt, web_read, ai_request, ai_article, ai_read, last_ip,
+                user_id, dt, web_read, ai_request, ai_article, ai_read, last_ip, ai_app,
             ])
     except Exception:
         LOG.exception(

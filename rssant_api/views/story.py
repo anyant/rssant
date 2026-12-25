@@ -35,6 +35,7 @@ from rssant_api.models.story import StoryDetailSchema
 from rssant_api.vip import (
     ReadingPermission, VipExpired, check_story, set_story_offset, vip_cutoff,
 )
+from rssant_api.toolkit_upgrade import ToolkitUpgradePermission
 from rssant_common.image_token import ImageToken
 from rssant_config import CONFIG
 from rssant_feedlib import FeedResponseStatus
@@ -91,7 +92,7 @@ StoryResultSchema = T.dict(
     storys=T.list(StorySchema).maxlen(5000),
 )
 
-StoryView = RestRouter(permission_classes=[ReadingPermission])
+StoryView = RestRouter(permission_classes=[ToolkitUpgradePermission, ReadingPermission])
 DeprecatedStoryView = StoryView  # TODO: 待废弃的接口
 
 STORY_DETAIL_FEILDS = ['story__summary', 'story__content']

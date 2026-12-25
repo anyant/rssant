@@ -14,6 +14,7 @@ from rssant_api.models import (
     UserFeed,
 )
 from rssant_api.models.story_info import StoryId
+from rssant_api.tests import CLIENT_HEADERS
 from rssant_common.unionid import encode
 
 
@@ -60,6 +61,7 @@ class StoryRecentTestCase(TestCase):
         self.user = User.objects.create_user('recent', password='test123456')
         token = Token.objects.create(user=self.user)
         self.client.defaults['HTTP_AUTHORIZATION'] = 'Token ' + token.key
+        self.client.defaults.update(CLIENT_HEADERS)
         self.feed = make_feed(
             '测试订阅', 'https://recent.example.com/feed.xml',
             make_storys('recent', 5, self.now),

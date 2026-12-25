@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from rssant_api.models import Feed, FeedStatus, Story, UserFeed
 from rssant_api.models.user_publish import UserPublish
+from rssant_api.tests import CLIENT_HEADERS
 from rssant_common.unionid import encode
 
 
@@ -24,6 +25,7 @@ class FeedPublishTestCase(TestCase):
             password='test123456',
         )
         self.assertTrue(is_success, 'login failed')
+        self.client.defaults.update(CLIENT_HEADERS)
 
         feed_s = []
         for i in range(2):

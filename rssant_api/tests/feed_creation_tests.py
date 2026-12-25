@@ -14,6 +14,7 @@ from rssant_api.models import (
     UnionFeed,
     union_feed,
 )
+from rssant_api.tests import CLIENT_HEADERS
 
 FEED_CREATION_RETENTION_SECONDS = 24 * 60 * 60
 
@@ -167,6 +168,7 @@ class FeedCreationDetailTestCase(TestCase):
             error_message=self.error_message,
         )
         self.creation.save()
+        self.client.defaults.update(CLIENT_HEADERS)
         assert self.client.login(username='detail', password='test123456')
 
     def _post(self, api, data):

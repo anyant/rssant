@@ -2,9 +2,11 @@ import json
 import sqlite3
 import subprocess
 import sys
+from datetime import datetime
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from django.test import SimpleTestCase
@@ -14,7 +16,13 @@ from rssant_api.ai_reading_kit.rssant_kit import (
     RssantClient,
     render_digest,
 )
+from rssant_api.ai_reading_kit.rssant_kit import client as client_module
+from rssant_api.ai_reading_kit.rssant_kit.client import (
+    CLIENT_PUBLISHED_AT,
+    CLIENT_VERSION,
+)
 from rssant_api.ai_reading_kit.rssant_kit.reading_token import sign_reading_token
+from rssant_api.toolkit_upgrade import upgrade_required_message
 
 
 class ReadingTests(SimpleTestCase):
@@ -192,3 +200,96 @@ class ReadingTests(SimpleTestCase):
              if c[0] == 'story.query_unread_batch'],
             [50, 1],
         )
+
+
+class ToolkitUpgradeTests(SimpleTestCase):
+    def setUp(self):
+        client_module.ai_app.cache_clear()
+        client_module._upgrade_notified = False
+
+    def tearDown(self):
+        client_module.ai_app.cache_clear()
+        client_module._upgrade_notified = False
+
+    def test_constants_format(self):
+        self.assertRegex(CLIENT_VERSION, r'^\d{4}\.\d{2}\.\d{2}$')
+        datetime.strptime(CLIENT_VERSION, '%Y.%m.%d')
+        self.assertRegex(
+            CLIENT_PUBLISHED_AT, r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$')
+        datetime.strptime(CLIENT_PUBLISHED_AT, '%Y-%m-%dT%H:%M:%SZ')
+
+    def test_detect_ai_app_prefixes(self):
+        cases = {
+            'DSH_HOME': 'deepseek_harness',
+            'WORKBUDDY_APP': 'workbuddy',
+            'CODEBUDDY_X': 'workbuddy',
+            'DOUBAO_X': 'doubao',
+            'CLAUDECODE': 'claude_code',
+            'CLAUDE_CODE_X': 'claude_code',
+            'CODEX_X': 'codex',
+            'CURSOR_X': 'cursor',
+            'KIMI_X': 'kimi',
+            'TRAE_X': 'trae',
+            'GEMINI_CLI_X': 'gemini_cli',
+            'OPENCODE_X': 'opencode',
+        }
+        for name, expected in cases.items():
+            self.assertEqual(client_module.detect_ai_app({name: '1'}), expected, name)
+        self.assertEqual(client_module.detect_ai_app({'PATH': '/bin'}), '')
+        self.assertEqual(client_module.detect_ai_app({'PATH': 'DSH_'}), '')
+        self.assertEqual(client_module.detect_ai_app({'dsh_shell': '1'}), 'deepseek_harness')
+        self.assertEqual(
+            client_module.detect_ai_app({'DOUBAO_X': '1', 'DSH_HOME': '/x'}),
+            'deepseek_harness',
+        )
+
+    def test_client_header_fields_and_ai_app(self):
+        with patch.object(client_module, 'ai_app', return_value=''):
+            client = RssantClient('https://example.org', 'token')
+        header = client.headers['X-Rssant-Client']
+        self.assertNotIn('ai_app=', header)
+        fields = dict(part.split('=', 1) for part in header.split('; '))
+        self.assertEqual(fields['version'], CLIENT_VERSION)
+        self.assertIn('python', fields)
+        self.assertIn('platform', fields)
+        with patch.object(client_module, 'ai_app', return_value='deepseek_harness'):
+            client = RssantClient('https://example.org', 'token')
+        self.assertIn('ai_app=deepseek_harness', client.headers['X-Rssant-Client'])
+
+    def test_ai_app_detected_once_per_process(self):
+        with patch.object(client_module, 'detect_ai_app', return_value='doubao') as detect:
+            first = RssantClient('https://example.org', 'a')
+            second = RssantClient('https://example.org', 'b')
+        self.assertEqual(detect.call_count, 1)
+        self.assertIn('ai_app=doubao', first.headers['X-Rssant-Client'])
+        self.assertIn('ai_app=doubao', second.headers['X-Rssant-Client'])
+
+    def test_upgrade_notice_printed_once_per_process(self):
+        client = RssantClient('https://example.org', 'token')
+        headers = {'X-Rssant-Notice': 'type=upgrade; version=2099.01.01'}
+        with patch.object(client, '_request', return_value=(200, b'{}', headers)), \
+                patch('sys.stderr') as stderr:
+            self.assertEqual(client.post('feed.query'), {})
+            self.assertEqual(client.post('feed.query'), {})
+        output = ''.join(call.args[0] for call in stderr.write.call_args_list)
+        self.assertEqual(output.count('蚁阅工具包有新版本'), 1)
+        self.assertIn('蚁阅工具包有新版本 2099.01.01', output)
+        self.assertIn('工具包路径 /docs/ai-reading/rssant.pyz', output)
+        self.assertIn('阅读指南路径 /docs/ai-reading.md', output)
+
+    def test_upgrade_required_error_message_not_truncated(self):
+        client = RssantClient('https://example.org', 'token')
+        message = upgrade_required_message()
+        body = json.dumps(
+            {'code': 'upgrade_required', 'message': message},
+            ensure_ascii=False,
+        ).encode()
+        with patch.object(client, '_request', return_value=(426, body, {})):
+            with self.assertRaises(RuntimeError) as ctx:
+                client.post('feed.query')
+        error = str(ctx.exception)
+        self.assertIn('feed.query HTTP 426', error)
+        self.assertLessEqual(len(body.decode('utf8')), 300)
+        payload = json.loads(error.split('HTTP 426 ', 1)[1])
+        self.assertEqual(payload['code'], 'upgrade_required')
+        self.assertEqual(payload['message'], message)

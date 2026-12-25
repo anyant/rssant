@@ -69,20 +69,14 @@ class VipTests(TestCase):
 
     def test_ai_blocked_before_write(self):
         with patch.object(UserProfile, 'sync_vip_info', return_value=self.profile):
-            response = self.api.post('/api/v1/feed.set_all_readed', {'ids': [self.fid]}, format='json')
+            response = self.api.post(
+                '/api/v1/feed.set_all_readed', {'ids': [self.fid]}, format='json',
+                HTTP_X_RSSANT_CLIENT='version=' + CLIENT_VERSION,
+            )
         self.assertEqual(response.status_code, 402)
         self.assertEqual(response.json()['url'], 'https://example.org/pay')
         self.sub.refresh_from_db()
         self.assertEqual(self.sub.story_offset, 0)
-
-    def test_upgrade_only_on_success_with_older_version(self):
-        for version in ('', '2024.02.31', CLIENT_VERSION, '2099.01.01', '2020.01.01'):
-            self.api.credentials(HTTP_X_RSSANT_CLIENT='version=' + version)
-            response = self.post('feed.query')
-            expected = 'type=upgrade; version=' + CLIENT_VERSION if version == '2020.01.01' else None
-            self.assertEqual(response.get('X-Rssant-Notice'), expected)
-        denied = self.post('story.get', feed_id=self.fid, offset=2)
-        self.assertIsNone(denied.get('X-Rssant-Notice'))
 
     def test_malformed_notice_does_not_affect_result(self):
         client = RssantClient('https://example.org', 'test')

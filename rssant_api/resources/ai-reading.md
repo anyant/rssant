@@ -15,10 +15,11 @@
 - **CLI 模式**（`python3 rssant.pyz <命令>`）：覆盖初始化、同步订阅健康度、拉未读与自动去重、批量抓原文、保存外文中文译文、渲染本地静态网页、批量标已读/收藏、本地中文全文检索等日常高频动作；
 - **Python SDK 模式**（在脚本中 `import sys; sys.path.insert(0, "rssant.pyz"); import rssant_kit as rssant`，或 `PYTHONPATH=rssant.pyz python3 ...`）：导出 `RssantClient`、`ReadingStore`（含原生 `sqlite3` 连接与 FTS5 中文全文检索）、`render_digest`、`render_all`，供你在做专题合集网页、周报、收藏夹导出或噪音源分析时自由编排。
 
-每次新对话先读回长期工作区里的文档、私有配置和偏好文档再继续。直接调接口时优先使用 SDK 或 Python（`httpx`）/ Node（`fetch`）代码，避免用 `curl` 拼接。
+每次新对话先读回长期工作区里的文档、私有配置和偏好文档再继续。直接调接口时优先使用 SDK 或 Python（`httpx`）/ Node（`fetch`）代码，避免用 `curl` 拼接；自己发 HTTP 请求时请求头带 `X-Rssant-Client: version={version}`（用 SDK 的 `RssantClient` 会自动带）。
 
 - 收到 402 vip_expired 时，告诉用户 VIP 已到期，附上返回的充值链接，停止本次阅读。
-- 看到“蚁阅工具包有新版本”时，保留本次结果，从 CLI stderr 中读取两个固定相对路径，再用当前 origin 拼接后下载两个文件。两份都下载成功后再替换并重读指南。失败时保留原文件并说明原因，不重复执行已完成的操作。
+- 看到“蚁阅工具包有新版本”且命令成功时，保留本次结果，从 CLI stderr 中读取两个固定相对路径，用当前 origin 拼接后下载两个文件；两份都下载成功后再替换并重读本指南。升级失败就保留原文件，用当前版本继续，并一句话告诉用户。
+- 命令失败并出现“蚁阅工具包有新版本”（如 HTTP 426）时，按上一条同样步骤下载并替换两个文件、重读本指南，再重试刚才失败的命令一次；升级失败就保留原文件，停止本次任务，并一句话说明原因和下一步。
 
 ## 本地工作区与存储结构
 

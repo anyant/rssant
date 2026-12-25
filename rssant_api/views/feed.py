@@ -26,6 +26,7 @@ from rssant_api.models.feed import FeedDetailSchema
 from rssant_common.helper import timer
 from rssant_config import MAX_FEED_COUNT
 from rssant_api.vip import ReadingPermission, feed_dicts, mark_visible, set_story_offset, vip_cutoff
+from rssant_api.toolkit_upgrade import ToolkitUpgradePermission
 from rssant_feedlib.importer import import_feed_from_text
 
 from .errors import RssantAPIException
@@ -91,7 +92,7 @@ FeedCreationSchema = T.dict(
 )
 
 
-FeedView = RestRouter(permission_classes=[ReadingPermission])
+FeedView = RestRouter(permission_classes=[ToolkitUpgradePermission, ReadingPermission])
 DeprecatedFeedView = FeedView  # TODO: 待废弃的接口
 
 

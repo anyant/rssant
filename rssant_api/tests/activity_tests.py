@@ -17,6 +17,7 @@ from rssant_api.activity import (
 from rssant_api.ai_reading_kit.rssant_kit.reading_token import sign_reading_token
 from rssant_api.models import UserDailyActivity, UserFeed
 from rssant_api.models.user_publish import UserPublish
+from rssant_api.tests import CLIENT_HEADERS
 from rssant_api.tests.story_read_tests import make_feed
 from rssant_api.views import story as story_views
 from rssant_common.analytics import AnalyticsScript
@@ -41,6 +42,8 @@ class UserDailyActivityTestCase(TestCase):
         headers = dict(HTTP_AUTHORIZATION='Token ' + self.token.key)
         if ua is not None:
             headers['HTTP_USER_AGENT'] = ua
+        if ua == AI_UA and 'HTTP_X_RSSANT_CLIENT' not in extra:
+            headers.update(CLIENT_HEADERS)
         headers.update(extra)
         return self.client.post(
             path, data=json.dumps(data), content_type='application/json',
@@ -231,6 +234,19 @@ class UserDailyActivityTestCase(TestCase):
             conn.cursor.side_effect = RuntimeError('db down')
             record_daily_activity(self.user.id, web_read=1)
         assert not UserDailyActivity.objects.exists()
+
+    def test_record_daily_activity_ai_app_coalesce(self):
+        dt = datetime.date(2026, 1, 4)
+        record_daily_activity(self.user.id, dt=dt, ai_app='doubao')
+        record_daily_activity(self.user.id, dt=dt, ai_request=1)
+        row = UserDailyActivity.objects.get(user_id=self.user.id, dt=dt)
+        assert row.ai_app == 'doubao'
+        record_daily_activity(self.user.id, dt=dt, ai_app='workbuddy')
+        row.refresh_from_db()
+        assert row.ai_app == 'workbuddy'
+        record_daily_activity(self.user.id, dt=dt, ai_request=1, ai_app=None)
+        row.refresh_from_db()
+        assert row.ai_app == 'workbuddy'
 
     def test_access_log_web_and_ai(self):
         with self.assertLogs('rssant_api.activity', level='INFO') as cm:
