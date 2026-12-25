@@ -33,6 +33,7 @@ from rssant_api.models.errors import (
 )
 from rssant_api.models.helper import ConcurrentUpdateError
 from rssant_api.models.story import StoryDetailSchema
+from rssant_api.vip import expired_response, filter_story_dicts, vip_cutoff
 from rssant_common.image_token import ImageToken
 from rssant_config import CONFIG
 from rssant_feedlib import FeedResponseStatus
@@ -118,7 +119,8 @@ def story_query_by_feed(
         )
     except FeedNotFoundError:
         return Response({"message": "feed does not exist"}, status=400)
-    storys = [x.to_dict() for x in storys]
+    storys = filter_story_dicts(user, [x.to_dict() for x in storys])
+    total = len(storys)
     return dict(
         total=total,
         offset=offset,
@@ -148,9 +150,9 @@ def story_query_recent(
         unread_only=unread_only,
         detail=detail,
     )
-    storys = [x.to_dict() for x in storys]
+    storys = filter_story_dicts(request.user, [x.to_dict() for x in storys])
     return dict(
-        total=total,
+        total=len(storys),
         size=len(storys),
         storys=storys,
     )
@@ -190,7 +192,7 @@ def story_query_batch(
         story_keys=story_keys, user_id=request.user.id, detail=detail,
         content=content,
     )
-    storys = [x.to_dict(content=content) for x in storys]
+    storys = filter_story_dicts(request.user, [x.to_dict(content=content) for x in storys])
     if content and content_format == 'markdown':
         for x in storys:
             if x.get('content'):
@@ -228,6 +230,9 @@ def story_get_by_offset(
         )
     except StoryNotFoundError:
         return Response({"message": "does not exist"}, status=400)
+    cutoff = vip_cutoff(user)
+    if cutoff is not None and story.dt_published and story.dt_published.timestamp() < cutoff:
+        return expired_response(user)
     if (not only_publish) and set_readed:
         try:
             UnionFeed.set_story_offset(feed_id, offset + 1)
@@ -415,7 +420,7 @@ def story_query_unread_batch(
                 picked, user_storys, user_id=user_id, detail=detail
             )
         )
-    storys = [x.to_dict() for x in union_storys]
+    storys = filter_story_dicts(request.user, [x.to_dict() for x in union_storys])
     return dict(total=len(storys), size=len(storys), storys=storys)
 
 
