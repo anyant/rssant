@@ -194,7 +194,7 @@ def _render_page(template, data):
         sidebar.append('<div class="empty-state empty-mobile">本期暂无入选文章</div>')
     if data["candidate_count"]:
         sidebar.append(f'<div class="sidebar-footer">本期共从 {data["candidate_count"]} 篇更新中筛选</div>')
-    articles = "".join(
+    articles = '<a class="return-list shared-return" href="#sidebarList">‹ 列表</a>' + "".join(
         _article(*story, following) for story, following in zip(stories, stories[1:] + [None])
     )
     api = data.get("reading_api")
