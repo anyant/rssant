@@ -552,7 +552,11 @@ details.digest-select { position: relative; }
   .app:not(.ready) .reader-scroll, .app:not(.ready) .sidebar-list {
     display: block; height: auto; overflow: visible;
   }
-  .app:not(.ready) .return-list { display: block; line-height: 44px; white-space: nowrap; }
+  .app:not(.ready) .reader-column > article:target > .return-list {
+    display: block;
+    line-height: 44px;
+    white-space: nowrap;
+  }
   .app:not(.ready) .brand-mark { display: none; }
   .app:not(.ready) .reader-column > .empty-state { display: none; }
   .reader-tools { margin-left: 6px; }

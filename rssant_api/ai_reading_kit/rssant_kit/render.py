@@ -128,7 +128,7 @@ def _article(key, kind, s, following):
         meta.append(f'约 {s["read_minutes"]} 分钟')
     byline = "".join(f"<span>{_esc(value)}</span>" for value in meta if value)
     parts = [
-        f'<article id="story-{key}"{attrs}><header class="article-head">',
+        f'<article id="story-{key}"{attrs}><a class="return-list" href="#sidebarList">‹ 列表</a><header class="article-head">',
         '<div class="article-top-row"><div class="article-source">',
     ]
     if s["category"]:
@@ -201,7 +201,7 @@ def _render_page(template, data):
     return Template(template).substitute(
         PAGE_TITLE=_esc(data["title"]),
         READING_API=f' data-reading-api="{_esc(api)}"' if api else "",
-        RETURN_LIST='<a class="return-list" href="#sidebarList">‹ 列表</a>' if stories else "",
+        RETURN_LIST="",
         SWITCHER=_switcher(data),
         SIDEBAR="".join(sidebar),
         ARTICLES=articles or '<div class="empty-state"><h1 class="empty-title">本期暂无入选文章</h1></div>',
