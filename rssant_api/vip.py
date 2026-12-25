@@ -65,25 +65,29 @@ def visible_story_count(feed_id, cutoff):
 
 def filter_union_feed_dicts(user, union_feeds):
     cutoff = vip_cutoff(user)
+    if cutoff is None:
+        return [x.to_dict() for x in union_feeds]
+    from django.db.models import Count, Q
+    from django.utils.timezone import make_aware, utc
+    from rssant_api.models import Story, UserStory
+    cutoff_dt = make_aware(datetime.fromtimestamp(cutoff), utc)
     result = []
     for union_feed in union_feeds:
-        item = union_feed.to_dict()
-        if cutoff is None:
-            result.append(item)
-            continue
-        from django.db.models import Q
-        from django.utils.timezone import make_aware, utc
-        from rssant_api.models import Story
-        cutoff_dt = make_aware(datetime.fromtimestamp(cutoff), utc)
         visible = Story.objects.filter(feed_id=union_feed._feed.id).filter(
             Q(dt_published__gte=cutoff_dt) | Q(dt_published__isnull=True)
         )
         total = visible.count()
-        hidden_start = max(0, union_feed._feed.total_storys - total)
-        num_read = union_feed._feed.total_storys - union_feed.story_offset - union_feed.num_unread_storys
+        read = UserStory.objects.filter(
+            user_id=user.id, feed_id=union_feed._feed.id, is_read=True,
+            story__in=visible, offset__gte=union_feed.story_offset,
+        ).count()
+        item = union_feed.to_dict()
+        hidden = max(0, union_feed._feed.total_storys - total)
+        visible_offset = max(0, union_feed.story_offset - hidden)
         item['total_storys'] = total
-        item['num_unread_storys'] = max(0, total - max(union_feed.story_offset, hidden_start) - num_read)
-        latest = visible.exclude(dt_published__isnull=True).order_by('-dt_published').values_list('dt_published', flat=True).first()
-        item['dt_latest_story_published'] = latest
+        item['num_unread_storys'] = max(0, total - visible_offset - read)
+        item['dt_latest_story_published'] = visible.exclude(
+            dt_published__isnull=True
+        ).order_by('-dt_published').values_list('dt_published', flat=True).first()
         result.append(item)
     return result
