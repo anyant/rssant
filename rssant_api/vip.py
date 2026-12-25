@@ -17,7 +17,9 @@ def vip_expired(user):
 
 
 def vip_cutoff(user):
-    profile = UserProfile.get(user_id=user.id)
+    if not user or not user.is_authenticated:
+        return None
+    profile = UserProfile.get(user_id=user.id
     if not profile or profile.vip_balance is None:
         return None
     expiry = profile.vip_balance
