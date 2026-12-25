@@ -303,7 +303,7 @@ class UnionFeed:
             dt_updated = UnionFeed._union_dt_updated(
                 user_feed.dt_updated, user_feed.feed.dt_updated
             )
-            if feed_id not in hints or not dt_updated:
+            if not hints.get(feed_id) or not dt_updated:
                 updates.append(feed_id)
             elif dt_updated > hints[feed_id]:
                 updates.append(feed_id)

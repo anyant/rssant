@@ -1,5 +1,8 @@
 import json
+import platform
+import sys
 import time
+from datetime import datetime
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -11,11 +14,52 @@ except ImportError:
     httpx = None
 
 
+CLIENT_VERSION = "2026.12.25"
+
+
+def client_platform():
+    system = platform.system().lower()
+    machine = platform.machine().lower()
+    known = {
+        ('linux', 'x86_64'): 'linux-x86_64',
+        ('linux', 'amd64'): 'linux-x86_64',
+        ('darwin', 'x86_64'): 'darwin-x86_64',
+        ('darwin', 'amd64'): 'darwin-x86_64',
+        ('darwin', 'arm64'): 'darwin-arm64',
+        ('windows', 'x86_64'): 'windows-x86_64',
+        ('windows', 'amd64'): 'windows-x86_64',
+    }
+    return known.get((system, machine), 'other')
+
+
+def header_version(header):
+    fields = {}
+    for part in header.split(";"):
+        key, sep, value = part.strip().partition("=")
+        if not sep or key in fields:
+            return None
+        fields[key] = value
+    version = fields.get("version", "")
+    if len(version) != 10:
+        return None
+    try:
+        datetime.strptime(version, "%Y.%m.%d")
+    except ValueError:
+        return None
+    return version
+
+
 class RssantClient:
     def __init__(self, origin, token):
         self.base = origin.rstrip("/") + "/api/v1/"
         self.token = token
-        self.headers = {"Authorization": "Token " + token}
+        self.headers = {
+            "Authorization": "Token " + token,
+            "X-Rssant-Client": "version=%s; python=%s; platform=%s" % (
+                CLIENT_VERSION, platform.python_version(),
+                client_platform(),
+            ),
+        }
 
     def sign_reading_token(self, feed_id, offset):
         return sign_reading_token(self.token, feed_id, offset)
@@ -32,18 +76,18 @@ class RssantClient:
                 )
             except httpx.HTTPError as exc:
                 raise RuntimeError(f"{path} {exc}") from exc
-            return response.status_code, response.content
+            return response.status_code, response.content, response.headers
         req = Request(url, method=method, data=body, headers=headers)
         try:
             with urlopen(req, timeout=65) as response:
-                return response.status, response.read()
+                return response.status, response.read(), response.headers
         except HTTPError as exc:
-            return exc.code, exc.read()
+            return exc.code, exc.read(), exc.headers or {}
 
     def request(self, method, path, body=None, content_type=None):
         """原始字节请求，支持 GET 文件导出和 multipart 上传。"""
         for attempt in range(3):
-            status, result = self._request(method, path, body, content_type)
+            status, result, headers = self._request(method, path, body, content_type)
             if status == 401:
                 raise PermissionError(
                     "401 令牌已失效，请到蚁阅「用 AI 阅读」重新复制提示词"
@@ -52,9 +96,20 @@ class RssantClient:
                 time.sleep(attempt + 1)
                 continue
             if status != 200:
-                raise RuntimeError(
-                    f"{path} HTTP {status} {result.decode('utf8', 'replace')[:300]}"
-                )
+                message = result.decode("utf8", "replace")
+                if status != 402:
+                    message = message[:300]
+                raise RuntimeError(f"{path} HTTP {status} {message}")
+            notice = headers.get("X-Rssant-Notice", "")
+            if notice.startswith("type=upgrade;"):
+                version = header_version(notice)
+                if version and version > CLIENT_VERSION:
+                    print(
+                        f"蚁阅工具包有新版本 {version}，请同时升级工具包和阅读指南。\n"
+                        "工具包路径 /docs/ai-reading/rssant.pyz\n"
+                        "阅读指南路径 /docs/ai-reading.md",
+                        file=sys.stderr,
+                    )
             return result
 
     def post(self, path, **payload):

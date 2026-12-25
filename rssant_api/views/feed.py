@@ -25,6 +25,7 @@ from rssant_api.models.errors import FeedNotFoundError, FeedStoryOffsetError
 from rssant_api.models.feed import FeedDetailSchema
 from rssant_common.helper import timer
 from rssant_config import MAX_FEED_COUNT
+from rssant_api.vip import ReadingPermission, feed_dicts, mark_visible, set_story_offset, vip_cutoff
 from rssant_feedlib.importer import import_feed_from_text
 
 from .errors import RssantAPIException
@@ -90,7 +91,7 @@ FeedCreationSchema = T.dict(
 )
 
 
-FeedView = RestRouter()
+FeedView = RestRouter(permission_classes=[ReadingPermission])
 DeprecatedFeedView = FeedView  # TODO: 待废弃的接口
 
 
@@ -121,6 +122,9 @@ def feed_query(
     if hints:
         # allow hints schema exceed feed count limit, but discard exceeded
         hints = hints[:MAX_FEED_COUNT]
+        if vip_cutoff(request):
+            for hint in hints:
+                hint['dt_updated'] = None
         check_unionid(user, [x['id'] for x in hints])
     total, feeds, deleted_ids = UnionFeed.query_by_user(
         user_id=user.id,
@@ -128,7 +132,7 @@ def feed_query(
         detail=detail,
         only_publish=is_only_publish(request),
     )
-    feeds = [x.to_dict() for x in feeds]
+    feeds = feed_dicts(request, feeds)
     return dict(
         total=total,
         size=len(feeds),
@@ -157,7 +161,7 @@ def feed_get(
         )
     except FeedNotFoundError:
         return Response({"message": "订阅不存在"}, status=400)
-    return feed.to_dict()
+    return feed_dicts(request, [feed])[0]
 
 
 @DeprecatedFeedView.get('feed/creation/<int:id>')
@@ -205,7 +209,7 @@ def feed_update(
     """deprecated, use feed_set_title instead"""
     check_unionid(request.user, id)
     feed = UnionFeed.set_title(id, title)
-    return feed.to_dict()
+    return feed_dicts(request, [feed])[0]
 
 
 @DeprecatedFeedView.put('feed/set-title')
@@ -217,7 +221,7 @@ def feed_set_title(
 ) -> FeedSchema:
     check_unionid(request.user, id)
     feed = UnionFeed.set_title(id, title)
-    return feed.to_dict()
+    return feed_dicts(request, [feed])[0]
 
 
 @DeprecatedFeedView.put('feed/set-group')
@@ -229,7 +233,7 @@ def feed_set_group(
 ) -> FeedSchema:
     check_unionid(request.user, id)
     feed = UnionFeed.set_group(id, group)
-    return feed.to_dict()
+    return feed_dicts(request, [feed])[0]
 
 
 @DeprecatedFeedView.put('feed/set-publish')
@@ -241,7 +245,7 @@ def feed_set_publish(
 ) -> FeedSchema:
     check_unionid(request.user, id)
     feed = UnionFeed.set_publish(id, is_publish)
-    return feed.to_dict()
+    return feed_dicts(request, [feed])[0]
 
 
 @DeprecatedFeedView.put('feed/set-all-group')
@@ -274,7 +278,7 @@ def feed_set_offset(
             user_id=id.user_id, feed_id=id.feed_id
         ).values_list('story_offset', flat=True).first()
     try:
-        feed = UnionFeed.set_story_offset(id, offset)
+        feed = set_story_offset(request, id, offset)
     except FeedStoryOffsetError as ex:
         return Response({'message': str(ex)}, status=400)
     if (is_web and offset and old_offset is not None
@@ -282,7 +286,7 @@ def feed_set_offset(
         record_daily_activity(
             request.user.id, web_read=1, last_ip=get_real_ip(request),
         )
-    return feed.to_dict()
+    return feed_dicts(request, [feed])[0]
 
 
 @DeprecatedFeedView.put('feed/all/readed')
@@ -292,7 +296,10 @@ def feed_set_all_readed(
     ids: T.list(T.feed_unionid.object).maxlen(MAX_FEED_COUNT).optional,
 ) -> T.dict(num_updated=T.int):
     check_unionid(request.user, ids)
-    num_updated = UnionFeed.set_all_readed_by_user(user_id=request.user.id, ids=ids)
+    if vip_cutoff(request):
+        num_updated = mark_visible(request, ids)
+    else:
+        num_updated = UnionFeed.set_all_readed_by_user(user_id=request.user.id, ids=ids)
     return dict(num_updated=num_updated)
 
 

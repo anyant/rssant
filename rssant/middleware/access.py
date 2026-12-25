@@ -12,6 +12,8 @@ from rssant_api.activity import (
     record_daily_activity,
 )
 
+from rssant_api.ai_reading_kit.rssant_kit.client import CLIENT_VERSION, header_version
+
 LOG = logging.getLogger(__name__)
 
 
@@ -22,6 +24,11 @@ class RssantAccessLogMiddleware:
     def __call__(self, request):
         t_begin = time.monotonic()
         response = self.get_response(request)
+        client = request.META.get('HTTP_X_RSSANT_CLIENT')
+        if client and response.status_code == 200 and is_api_v1_path(request.path):
+            version = header_version(client)
+            if version and version < CLIENT_VERSION:
+                response['X-Rssant-Notice'] = f'type=upgrade; version={CLIENT_VERSION}'
         try:
             self.record(request, response, t_begin)
         except Exception:
