@@ -280,8 +280,10 @@ class UnionStory:
         return ret
 
     @classmethod
-    def _query_storys_by_feed(cls, feed_id, offset, size, detail):
+    def _query_storys_by_feed(cls, feed_id, offset, size, detail, cutoff=None):
         q = Story.objects.filter(feed_id=feed_id, offset__gte=offset)
+        if cutoff is not None:
+            q = q.filter(dt_published__lte=cutoff)
         detail = Detail.from_schema(detail, StoryDetailSchema)
         q = q.defer(*detail.exclude_fields)
         q = q.order_by('offset')[:size]
@@ -309,14 +311,14 @@ class UnionStory:
         return user_storys
 
     @classmethod
-    def _query_storys(cls, feed_id, offset, size, detail):
-        storys = cls._query_storys_by_story_service(
+    def _query_storys(cls, feed_id, offset, size, detail, cutoff=None):
+        storys = [] if cutoff is not None else cls._query_storys_by_story_service(
             feed_id, offset, size, detail=detail
         )
         got_offset_s = set(x.offset for x in storys)
         if len(storys) < size:
             for story in cls._query_storys_by_feed(
-                feed_id, offset, size, detail=detail
+                feed_id, offset, size, detail=detail, cutoff=cutoff
             ):
                 if story.offset not in got_offset_s:
                     storys.append(story)
@@ -331,6 +333,7 @@ class UnionStory:
         size=10,
         detail=False,
         only_publish: bool = False,
+        cutoff=None,
     ):
         user_id, feed_id = feed_unionid
         q = UserFeed.objects.select_related('feed')
@@ -345,7 +348,10 @@ class UnionStory:
             user_feed = q.get()
         except UserFeed.DoesNotExist as ex:
             raise FeedNotFoundError() from ex
-        total = user_feed.feed.total_storys
+        if cutoff is None:
+            total = user_feed.feed.total_storys
+        else:
+            total = Story.objects.filter(feed_id=feed_id, dt_published__lte=cutoff).count()
         if offset is None:
             offset = user_feed.story_offset
         # 保留策略删掉了窗口之前的文章，从窗口起点开始查，
@@ -355,7 +361,7 @@ class UnionStory:
             offset = retention_offset
         if offset + size > total:
             size = total - offset
-        storys = cls._query_storys(feed_id, offset, size, detail=detail)
+        storys = cls._query_storys(feed_id, offset, size, detail=detail, cutoff=cutoff)
         offset_s = [x.offset for x in storys]
         user_storys = cls._query_user_storys_by_offset(
             user_id, feed_id, offset_s

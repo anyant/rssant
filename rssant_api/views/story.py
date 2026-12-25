@@ -1,4 +1,7 @@
 import logging
+from datetime import datetime
+
+from django.utils.timezone import make_aware, utc
 import socket
 
 import requests
@@ -116,14 +119,13 @@ def story_query_by_feed(
             size=size,
             detail=detail,
             only_publish=is_only_publish(request),
+            cutoff=(None if vip_cutoff(user) is None else make_aware(datetime.fromtimestamp(vip_cutoff(user)), utc)),
         )
     except FeedNotFoundError:
         return Response({"message": "feed does not exist"}, status=400)
     storys = filter_story_dicts(user, [x.to_dict() for x in storys])
     if vip_cutoff(user) is not None:
         total = visible_story_count(feed_id.feed_id, vip_cutoff(user))
-    else:
-        total = total
     return dict(
         total=total,
         offset=offset,
@@ -234,7 +236,7 @@ def story_get_by_offset(
     except StoryNotFoundError:
         return Response({"message": "does not exist"}, status=400)
     cutoff = vip_cutoff(user)
-    if cutoff is not None and story.dt_published and story.dt_published.timestamp() < cutoff:
+    if cutoff is not None and story.dt_published and story.dt_published.timestamp() > cutoff:
         return expired_response(user)
     if (not only_publish) and set_readed:
         try:

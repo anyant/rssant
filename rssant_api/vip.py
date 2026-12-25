@@ -35,7 +35,7 @@ def filter_story_dicts(user, storys):
     result = []
     for story in storys:
         published = story.get('dt_published') or story.get('dt_created')
-        if published is None or published.timestamp() >= cutoff:
+        if published is None or published.timestamp() <= cutoff:
             result.append(story)
     return result
 
@@ -59,7 +59,7 @@ def visible_story_count(feed_id, cutoff):
     from rssant_api.models import Story
     cutoff_dt = make_aware(datetime.fromtimestamp(cutoff), utc)
     return Story.objects.filter(feed_id=feed_id).filter(
-        Q(dt_published__gte=cutoff_dt) | Q(dt_published__isnull=True)
+        Q(dt_published__lte=cutoff_dt) | Q(dt_published__isnull=True)
     ).count()
 
 
@@ -74,7 +74,7 @@ def filter_union_feed_dicts(user, union_feeds):
     result = []
     for union_feed in union_feeds:
         visible = Story.objects.filter(feed_id=union_feed._feed.id).filter(
-            Q(dt_published__gte=cutoff_dt) | Q(dt_published__isnull=True)
+            Q(dt_published__lte=cutoff_dt) | Q(dt_published__isnull=True)
         )
         total = visible.count()
         read = UserStory.objects.filter(
