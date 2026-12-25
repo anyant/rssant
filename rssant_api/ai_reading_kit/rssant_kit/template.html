@@ -594,8 +594,11 @@ details.digest-select { position: relative; }
     .app:not(.ready) .reader-column > article > .return-list,
     .app:not(.ready) [id]:target + .return-list,
     .app:not(.ready) .reader-column > article:target > .return-list { display: none !important; }
-    /* Keep fragment targets below the shared sticky return link on old Chromium. */
-    .app:not(.ready) .reader-column :target { position: relative; top: 44px; }
+    /* Keep fragment content below the shared sticky return link without changing flow. */
+    .app:not(.ready) .reader-column :target {
+      padding-top: 44px;
+      margin-top: -44px;
+    }
   }
   .app:not(.ready) .brand-mark { display: none; }
   .app:not(.ready) .reader-column > .empty-state { display: none; }
