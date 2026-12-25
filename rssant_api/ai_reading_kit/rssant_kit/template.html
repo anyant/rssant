@@ -552,8 +552,13 @@ details.digest-select { position: relative; }
   .app:not(.ready) .reader-scroll, .app:not(.ready) .sidebar-list {
     display: block; height: auto; overflow: visible;
   }
-  .app:not(.ready) .reader-column > article:target > .return-list {
+  .app:not(.ready) .reader-column > article > .return-list {
     display: block;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg-paper);
+    border-bottom: 1px solid var(--border);
     line-height: 44px;
     white-space: nowrap;
   }
