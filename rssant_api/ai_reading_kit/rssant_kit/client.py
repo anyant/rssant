@@ -9,6 +9,23 @@ from .reading_token import sign_reading_token
 
 CLIENT_VERSION = "2026.12.25"
 
+
+def client_platform():
+    system = platform.system().lower()
+    machine = platform.machine().lower()
+    known = {
+        ('linux', 'x86_64'): 'linux-x86_64',
+        ('linux', 'amd64'): 'linux-x86_64',
+        ('linux', 'aarch64'): 'linux-aarch64',
+        ('linux', 'arm64'): 'linux-aarch64',
+        ('darwin', 'x86_64'): 'darwin-x86_64',
+        ('darwin', 'amd64'): 'darwin-x86_64',
+        ('darwin', 'arm64'): 'darwin-arm64',
+        ('windows', 'x86_64'): 'windows-x86_64',
+        ('windows', 'amd64'): 'windows-x86_64',
+    }
+    return known.get((system, machine), 'other')
+
 try:
     import httpx
 except ImportError:
@@ -23,7 +40,7 @@ class RssantClient:
             "Authorization": "Token " + token,
             "X-Rssant-Client": "version=%s; python=%s; platform=%s" % (
                 CLIENT_VERSION, platform.python_version(),
-                (platform.system().lower() + "-" + platform.machine().lower()),
+                client_platform(),
             ),
         }
 
@@ -56,7 +73,7 @@ class RssantClient:
             status, result, headers = self._request(method, path, body, content_type)
             notice = headers.get("X-Rssant-Notice") or headers.get("x-rssant-notice")
             if notice:
-                print("蚁阅工具包有新版本，请同时升级工具包和阅读指南。\n工具包路径 /docs/ai-reading/rssant.pyz\n阅读指南路径 /docs/ai-reading.md", file=__import__("sys").stderr)
+                print("蚁阅工具包有新版本 %s，请同时升级工具包和阅读指南。\n工具包路径 /docs/ai-reading/rssant.pyz\n阅读指南路径 /docs/ai-reading.md" % notice.split("version=", 1)[-1], file=sys.stderr)
             if status == 401:
                 raise PermissionError(
                     "401 令牌已失效，请到蚁阅「用 AI 阅读」重新复制提示词"
@@ -66,7 +83,7 @@ class RssantClient:
                 continue
             if status != 200:
                 raise RuntimeError(
-                    f"{path} HTTP {status} {result.decode('utf8', 'replace')[:300]}"
+                    f"{path} HTTP {status} {result.decode('utf8', 'replace')}"
                 )
             return result
 

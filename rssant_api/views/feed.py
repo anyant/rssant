@@ -25,6 +25,7 @@ from rssant_api.models.errors import FeedNotFoundError, FeedStoryOffsetError
 from rssant_api.models.feed import FeedDetailSchema
 from rssant_common.helper import timer
 from rssant_config import MAX_FEED_COUNT
+from rssant_api.vip import filter_union_feed_dicts
 from rssant_feedlib.importer import import_feed_from_text
 
 from .errors import RssantAPIException
@@ -128,7 +129,7 @@ def feed_query(
         detail=detail,
         only_publish=is_only_publish(request),
     )
-    feeds = [x.to_dict() for x in feeds]
+    feeds = filter_union_feed_dicts(user, feeds)
     return dict(
         total=total,
         size=len(feeds),

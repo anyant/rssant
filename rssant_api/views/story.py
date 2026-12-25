@@ -33,7 +33,7 @@ from rssant_api.models.errors import (
 )
 from rssant_api.models.helper import ConcurrentUpdateError
 from rssant_api.models.story import StoryDetailSchema
-from rssant_api.vip import expired_response, filter_story_dicts, vip_cutoff
+from rssant_api.vip import expired_response, filter_story_dicts, vip_cutoff, visible_story_count
 from rssant_common.image_token import ImageToken
 from rssant_config import CONFIG
 from rssant_feedlib import FeedResponseStatus
@@ -120,7 +120,10 @@ def story_query_by_feed(
     except FeedNotFoundError:
         return Response({"message": "feed does not exist"}, status=400)
     storys = filter_story_dicts(user, [x.to_dict() for x in storys])
-    total = len(storys)
+    if vip_cutoff(user) is not None:
+        total = visible_story_count(feed_id.feed_id, vip_cutoff(user))
+    else:
+        total = total
     return dict(
         total=total,
         offset=offset,
