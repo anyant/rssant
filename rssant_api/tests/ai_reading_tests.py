@@ -68,6 +68,7 @@ class ReadingTests(SimpleTestCase):
             '</div><style>body {display:none}</style><script>alert(1)</script>'
             '<a href="#note">注</a><a name="note">内容</a>'
             '<img src="../pic.jpg" onerror="alert(1)"><a href="javascript:alert(1)">链接</a>'
+            '<img srcset="/a,w_400.jpg 400w, /b.jpg 800w">'
             '<div><b>未闭合'
         )
         story = dict(title='A&B', link='https://example.org/a/b', content_html=body)
@@ -83,6 +84,7 @@ class ReadingTests(SimpleTestCase):
             self.assertIn(f'name="{prefix}-note"', page)
         self.assertEqual(page.count('未闭合</b></div>'), 3)
         self.assertEqual(page.count('src="https://example.org/pic.jpg" loading="lazy"'), 3)
+        self.assertIn('srcset="https://example.org/a,w_400.jpg 400w, https://example.org/b.jpg 800w"', page)
         self.assertIn('本期暂无入选文章', render_custom_digest({}, []))
         custom = render_custom_digest({}, [], others=[story], template_html='__DIGEST_JSON__')
         self.assertEqual(json.loads(custom)['quick_reads'][0]['content_html'], body)

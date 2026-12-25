@@ -570,8 +570,9 @@ details.digest-select { position: relative; }
   left: 50%;
   bottom: 20px;
   transform: translateX(-50%);
-  width: calc(100vw - 24px);
-  max-width: 560px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  max-width: min(560px, calc(100vw - 24px));
   display: none;
   align-items: center;
   padding: 10px 14px;
@@ -663,7 +664,7 @@ details.digest-select { position: relative; }
   var lightboxImg = document.getElementById('lightboxImg');
   var lightboxClose = document.getElementById('lightboxClose');
 
-  var articles = Array.from(readerContent.children).filter(function (el) { return el.tagName === 'ARTICLE'; });
+  var articles = Array.from(readerContent.querySelectorAll('.reader-column > article'));
   var entries = sidebarList.querySelectorAll('[data-item]');
   var currentIndex = -1;
   var SIZES = [14, 16, 18, 20];
@@ -816,7 +817,8 @@ details.digest-select { position: relative; }
     var origin = article.querySelector('.origin');
     originLink.hidden = !origin;
     if (origin) originLink.href = origin.href;
-    readerScroll.scrollTop = 0;
+    // Avoid laying out every story before single-article mode is enabled.
+    if (app.classList.contains('ready')) readerScroll.scrollTop = 0;
     if (openMobile || window.innerWidth >= 900) {
       entries[index].classList.add('visited');
       markRead(article);
@@ -824,7 +826,10 @@ details.digest-select { position: relative; }
   }
 
   function openFragment() {
-    var target = document.getElementById(location.hash.slice(1));
+    if (!location.hash) return false;
+    var id = location.hash.slice(1);
+    try { id = decodeURIComponent(id); } catch (e) { /* A literal % is valid in an HTML id. */ }
+    var target = document.getElementById(id) || document.getElementsByName(id)[0];
     if (!target || !readerContent.contains(target)) return false;
     var article = target.closest('.reader-column > article');
     var index = articles.indexOf(article);
@@ -854,10 +859,10 @@ details.digest-select { position: relative; }
       var top = readerScroll.scrollTop;
       setLanguage(articles[currentIndex], event.target.dataset.lang === 'orig');
       readerScroll.scrollTop = top;
-    } else if (event.target.tagName === 'IMG' && event.target.src) {
+    } else if (event.target.tagName === 'IMG' && (event.target.currentSrc || event.target.src)) {
       event.preventDefault();
       lightboxImg.alt = event.target.alt;
-      lightboxImg.src = event.target.src;
+      lightboxImg.src = event.target.currentSrc || event.target.src;
       lightbox.showModal();
     }
   });

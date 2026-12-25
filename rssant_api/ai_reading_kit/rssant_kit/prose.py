@@ -1,5 +1,6 @@
 """Scope a trusted article fragment to its own part of the static digest."""
 import html
+import re
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
@@ -26,6 +27,16 @@ def _url(base, value):
     except ValueError:
         return ""  # Ignore a malformed source URL without losing the article.
     return ""
+
+
+def _srcset(base, value):
+    # A comma within a URL (e.g. a CDN resize parameter) is not a separator.
+    candidates = []
+    for match in re.finditer(r"([^\s,]\S*)(?:\s+([0-9.]+[wx])(?=,|\s|$))?", value):
+        url = _url(base, match[1].rstrip(","))
+        if url:
+            candidates.append(url + (" " + match[2] if match[2] else ""))
+    return ", ".join(candidates)
 
 
 class Prose(HTMLParser):
@@ -60,15 +71,9 @@ class Prose(HTMLParser):
                 if src:
                     out["src"] = src
             if tag in ("img", "source") and source.get("srcset"):
-                candidates = []
-                for candidate in source["srcset"].split(","):
-                    fields = candidate.split()
-                    if fields:
-                        url = _url(self.link, fields[0])
-                        if url:
-                            candidates.append(" ".join([url] + fields[1:]))
-                if candidates:
-                    out["srcset"] = ", ".join(candidates)
+                srcset = _srcset(self.link, source["srcset"])
+                if srcset:
+                    out["srcset"] = srcset
             if tag == "img":
                 out.update(loading="lazy", referrerpolicy="no-referrer")
             if tag in ("audio", "video"):
