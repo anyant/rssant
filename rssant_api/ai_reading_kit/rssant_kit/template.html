@@ -444,7 +444,6 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
-.article-meta span { max-width: 100%; }
 
 /* AI 导读（精选）与 AI 摘要（速读） */
 .digest-block {
@@ -508,14 +507,16 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
 .lightbox-close { position: fixed; top: 16px; right: 20px; height: 36px; padding: 0 14px; border-radius: 18px; background: rgba(28, 30, 33, 0.85); color: #fff; font-size: 13px; }
 
 /* Adjacent margins also work in Chromium versions without flex gap. */
-.brand-title, #digestSwitcher, .group-hint, .reader-crumb { margin-left: 8px; }
+.brand-title, #digestSwitcher, .group-hint { margin-left: 8px; }
 .group-count, .lang-tag, .reader-tools > * + * { margin-left: 6px; }
 .item-time, .quick-time { margin-left: 10px; }
 .back-btn span { margin-left: 4px; }
 .reader-tools, .lang-switch { margin-left: 12px; }
+.article-source { margin-right: -8px; }
 .article-source > * { margin-right: 8px; }
 .article-meta span { margin: 0 12px 4px 0; }
-.article-meta { margin-bottom: -4px; }
+.article-meta { margin: 0 -12px -4px 0; }
+.article-meta span { max-width: calc(100% - 12px); }
 .section-rule::before { margin-right: 12px; }
 .section-rule::after, #syncToastAction { margin-left: 12px; }
 .list-item, .quick-card, .next-story-btn { color: inherit; text-decoration: none !important; }
@@ -540,11 +541,19 @@ details.digest-select { position: relative; }
 .digest-select a { display: block; padding: 6px 12px; white-space: nowrap; }
 
 @media (max-width: 899px) {
-  .app:not(.ready), .app:not(.ready) .reader, .app:not(.ready) .sidebar,
+  /* Keep fragment targets below the fixed masthead, including on Chromium 55. */
+  .app:not(.ready) {
+    position: absolute; top: 52px; bottom: 0; height: auto; display: block; overflow-y: auto;
+  }
+  .app:not(.ready) .sidebar-head {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 1; background: var(--bg-paper);
+  }
+  .app:not(.ready) .reader, .app:not(.ready) .sidebar,
   .app:not(.ready) .reader-scroll, .app:not(.ready) .sidebar-list {
     display: block; height: auto; overflow: visible;
   }
-  .app:not(.ready) .return-list { display: block; margin-top: 20px; }
+  .app:not(.ready) .return-list { display: block; line-height: 44px; white-space: nowrap; }
+  .app:not(.ready) .brand-mark { display: none; }
   .app:not(.ready) .reader-column > .empty-state { display: none; }
   .reader-tools { margin-left: 6px; }
   .empty-mobile { display: block; }
@@ -594,6 +603,7 @@ details.digest-select { position: relative; }
 <div class="app" id="app"${READING_API}>
   <aside class="sidebar" aria-label="每日精选与速读列表">
     <header class="sidebar-head">
+      ${RETURN_LIST}
       <div class="brand-group">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="120 120 784 784" xmlns="http://www.w3.org/2000/svg">

@@ -171,7 +171,7 @@ def _article(key, kind, s, following):
             f'<div class="next-story-feed">{next_kind} · {_esc(other["feed_title"])}</div>'
             f'<div class="next-story-title">{_esc(other["title"])}</div></a></div>'
         )
-    parts.append('<a class="return-list" href="#app">返回目录</a></article>')
+    parts.append("</article>")
     return "".join(parts)
 
 
@@ -201,6 +201,7 @@ def _render_page(template, data):
     return Template(template).substitute(
         PAGE_TITLE=_esc(data["title"]),
         READING_API=f' data-reading-api="{_esc(api)}"' if api else "",
+        RETURN_LIST='<a class="return-list" href="#sidebarList">‹ 列表</a>' if stories else "",
         SWITCHER=_switcher(data),
         SIDEBAR="".join(sidebar),
         ARTICLES=articles or '<div class="empty-state"><h1 class="empty-title">本期暂无入选文章</h1></div>',
