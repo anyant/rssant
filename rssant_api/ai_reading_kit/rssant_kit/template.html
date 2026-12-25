@@ -553,15 +553,29 @@ details.digest-select { position: relative; }
     display: block; height: auto; overflow: visible;
   }
   .app:not(.ready) .sidebar-list { min-height: calc(100vh - 52px); }
-  .app:not(.ready) .reader-column > article > .return-list {
+  .app:not(.ready) .reader-column > article > .return-list,
+  .app:not(.ready) [id]:target + .return-list {
     display: block;
-    position: sticky;
+    position: fixed;
     top: 0;
-    z-index: 1;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    height: 44px;
+    padding: 0 18px;
     background: var(--bg-paper);
     border-bottom: 1px solid var(--border);
     line-height: 44px;
     white-space: nowrap;
+  }
+  .app:not(.ready) .reader-column > article > .return-list {
+    display: none;
+  }
+  .app:not(.ready) .reader-column > article:target > .return-list {
+    display: block;
+  }
+  .app:not(.ready) [id]:target + .return-list {
+    position: fixed;
   }
   .app:not(.ready) .brand-mark { display: none; }
   .app:not(.ready) .reader-column > .empty-state { display: none; }

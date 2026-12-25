@@ -81,14 +81,16 @@ class Prose(HTMLParser):
         attributes = "".join(f' {k}="{html.escape(v)}"' for k, v in out.items())
         self.parts.append(f"<{tag}{attributes}>")
         if tag not in _VOID:
-            self.stack.append(tag)
+            self.stack.append((tag, bool(out.get("id"))))
 
     def handle_endtag(self, tag):
-        if tag in self.stack:
+        if any(current == tag for current, _ in self.stack):
             while self.stack:
-                current = self.stack.pop()
+                current, has_id = self.stack.pop()
                 self.parts.append(f"</{current}>")
                 if current == tag:
+                    if has_id:
+                        self.parts.append('<a class="return-list" href="#sidebarList">‹ 列表</a>')
                     break
 
     def handle_data(self, data):
@@ -99,5 +101,8 @@ class Prose(HTMLParser):
         self.feed(content)
         self.close()
         # An unclosed tag must never wrap the next story or the reader controls.
-        self.parts.extend(f"</{tag}>" for tag in reversed(self.stack))
+        for tag, has_id in reversed(self.stack):
+            self.parts.append(f"</{tag}>")
+            if has_id:
+                self.parts.append('<a class="return-list" href="#sidebarList">‹ 列表</a>')
         return "".join(self.parts) or "<p>暂无正文。</p>"
