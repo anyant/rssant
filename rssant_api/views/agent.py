@@ -5,6 +5,7 @@ from functools import lru_cache
 
 from django.http import HttpResponse
 
+from rssant_api.ai_reading_kit.rssant_kit.client import CLIENT_VERSION
 from rssant.settings import BASE_DIR
 
 AGENT_DOC_PATH = os.path.join(BASE_DIR, 'rssant_api', 'resources', 'agent.md')
@@ -19,7 +20,7 @@ def _read_doc(path: str) -> str:
 
 def _doc_response(request, path: str) -> HttpResponse:
     origin = request.build_absolute_uri('/').rstrip('/')
-    content = _read_doc(path).replace('{origin}', origin)
+    content = _read_doc(path).replace('{origin}', origin).replace('{version}', CLIENT_VERSION)
     response = HttpResponse(content, content_type='text/markdown; charset=utf-8')
     response['Cache-Control'] = 'public, max-age=300'
     return response

@@ -13,6 +13,7 @@ class UserDailyActivity(models.Model):
     ai_article_count = models.IntegerField(default=0)
     ai_read_count = models.IntegerField(default=0)
     last_ip = models.CharField(max_length=64, null=True, blank=True)
+    ai_app = models.CharField(max_length=32, null=True, blank=True)
 
     class Meta:
         constraints = [

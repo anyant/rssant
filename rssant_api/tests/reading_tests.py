@@ -5,6 +5,7 @@ from rest_framework.authtoken.models import Token
 
 from rssant_api.ai_reading_kit.rssant_kit.reading_token import sign_reading_token
 from rssant_api.models import UserFeed, UserStory
+from rssant_api.tests import CLIENT_HEADERS
 from rssant_api.tests.story_read_tests import make_feed
 from rssant_common.unionid import encode
 
@@ -17,6 +18,7 @@ class ReadingMarkReadTestCase(TransactionTestCase):
         self.feed = make_feed('https://reading.example.com/feed.xml')
         UserFeed(user=self.user, feed=self.feed, story_offset=0).save()
         self.feed_unionid = encode(self.user.id, self.feed.id)
+        self.client.defaults.update(CLIENT_HEADERS)
 
     def _get(self, offset, token=None, feed_unionid=None, origin='null'):
         feed_unionid = feed_unionid or self.feed_unionid

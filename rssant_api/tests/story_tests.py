@@ -10,6 +10,7 @@ from rssant_common.unionid import encode
 from rssant_common.validator import compiler
 from rssant_api.models import Feed, FeedStatus, UserFeed
 from rssant_api.models import STORY_SERVICE, Story, StoryInfo
+from rssant_api.tests import CLIENT_HEADERS
 from rssant.helper.content_hash import compute_hash_base64
 
 
@@ -314,6 +315,7 @@ class StoryOffsetRequiredTestCase(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user('offset', password='test123456')
+        self.client.defaults.update(CLIENT_HEADERS)
         assert self.client.login(username='offset', password='test123456')
         feed = Feed(
             title='test feed',
@@ -358,6 +360,7 @@ class StoryEnclosureTestCase(TestCase):
 
     def setUp(self):
         self.user = User.objects.create_user('enclosure', password='test123456')
+        self.client.defaults.update(CLIENT_HEADERS)
         assert self.client.login(username='enclosure', password='test123456')
         now = timezone.now()
         feed = Feed(

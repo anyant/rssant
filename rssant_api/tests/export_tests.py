@@ -10,6 +10,7 @@ from django.utils import timezone
 from rest_framework.authtoken.models import Token
 
 from rssant_api.models import STORY_SERVICE, Feed, FeedStatus, Story, StoryId, UserFeed
+from rssant_api.tests import CLIENT_HEADERS
 from rssant_common.unionid import encode
 from rssant_config import CONFIG
 
@@ -53,6 +54,7 @@ class ExportTestCase(TestCase):
         self.user = User.objects.create_user('exporter', password='test123456')
         self.token = Token.objects.create(user=self.user).key
         self.client.defaults['HTTP_AUTHORIZATION'] = 'Token ' + self.token
+        self.client.defaults.update(CLIENT_HEADERS)
         self.feed = make_feed('https://export.example.com/feed.xml', total_storys=10)
         UserFeed(user=self.user, feed=self.feed, dt_updated=timezone.now()).save()
 
@@ -275,6 +277,7 @@ class TokenAndAgentDocTestCase(TestCase):
         self.user = User.objects.create_user('tokenuser', password='test123456')
         self.old_token = Token.objects.create(user=self.user).key
         self.client.defaults['HTTP_AUTHORIZATION'] = 'Token ' + self.old_token
+        self.client.defaults.update(CLIENT_HEADERS)
 
     def test_reset_token_rotates_and_invalidates_old(self):
         response = self.client.post('/api/v1/user/reset_token/')
@@ -284,6 +287,7 @@ class TokenAndAgentDocTestCase(TestCase):
 
         old_client = self.client_class()
         old_client.defaults['HTTP_AUTHORIZATION'] = 'Token ' + self.old_token
+        old_client.defaults.update(CLIENT_HEADERS)
         old_response = old_client.post(
             '/api/v1/feed.query', data=json.dumps({'detail': False}),
             content_type='application/json')
@@ -291,6 +295,7 @@ class TokenAndAgentDocTestCase(TestCase):
 
         new_client = self.client_class()
         new_client.defaults['HTTP_AUTHORIZATION'] = 'Token ' + new_token
+        new_client.defaults.update(CLIENT_HEADERS)
         new_response = new_client.post(
             '/api/v1/feed.query', data=json.dumps({'detail': False}),
             content_type='application/json')

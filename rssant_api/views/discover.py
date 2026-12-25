@@ -7,8 +7,9 @@ from rssant_api.models.discover import (
     DiscoverError,
     DiscoverService,
 )
+from rssant_api.toolkit_upgrade import ToolkitUpgradePermission
 
-DiscoverView = RestRouter()
+DiscoverView = RestRouter(permission_classes=[ToolkitUpgradePermission])
 DiscoverAdminView = RestRouter(permission_classes=[IsAdminUser])
 
 DiscoverCategorySchema = T.dict(

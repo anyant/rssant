@@ -16,6 +16,7 @@ from rssant_api.models import (
     UserStory,
 )
 from rssant_api.models.errors import StoryNotFoundError
+from rssant_api.tests import CLIENT_HEADERS
 from rssant_common.unionid import encode
 
 STORY_COUNT = 5
@@ -142,6 +143,7 @@ class SetReadWithoutStoryTestCase(TransactionTestCase):
 class QueryUnreadBatchTestCase(TestCase):
     def setUp(self):
         self.user = User.objects.create_user('unread', password='test123456')
+        self.client.defaults.update(CLIENT_HEADERS)
         assert self.client.login(username='unread', password='test123456')
         self.feed = make_feed('https://unread.example.com/feed.xml', 200)
         UserFeed(user=self.user, feed=self.feed, story_offset=0).save()

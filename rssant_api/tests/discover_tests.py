@@ -14,6 +14,7 @@ from rssant_api.models.discover import (
     DiscoverFeed,
     DiscoverService,
 )
+from rssant_api.tests import CLIENT_HEADERS
 
 
 def _token(user):
@@ -24,6 +25,7 @@ def _token(user):
 class DiscoverTestCase(TestCase):
     def setUp(self):
         DiscoverService.clear_cache()
+        self.client.defaults.update(CLIENT_HEADERS)
         self.user = User.objects.create_user('user1', password='test123456')
         self.other = User.objects.create_user('user2', password='test123456')
         self.admin = User.objects.create_superuser(

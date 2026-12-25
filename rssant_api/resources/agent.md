@@ -7,6 +7,7 @@
 请求头：Authorization: Token <令牌>
 Token 是鉴权方式的名字，后面填你的令牌。
 令牌在 蚁阅首页标题右侧 AI 图标 或 右上角菜单 →「用 AI 阅读」里复制。
+请求头同时带 X-Rssant-Client: version={version}；用工具包 rssant.pyz 的 SDK 会自动带上。
 
 ## Base URL
 

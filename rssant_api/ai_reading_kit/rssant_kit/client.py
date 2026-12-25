@@ -1,8 +1,10 @@
 import json
+import os
 import platform
 import sys
 import time
 from datetime import datetime
+from functools import lru_cache
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -14,7 +16,54 @@ except ImportError:
     httpx = None
 
 
-CLIENT_VERSION = "2026.12.25"
+CLIENT_VERSION = "2026.12.26"
+CLIENT_PUBLISHED_AT = "2026-12-25T16:00:00Z"
+
+AI_APP_PREFIXES = (
+    ("deepseek_harness", ("DSH_",)),
+    ("workbuddy", ("WORKBUDDY_", "CODEBUDDY_")),
+    ("doubao", ("DOUBAO_",)),
+    ("claude_code", ("CLAUDECODE", "CLAUDE_CODE_")),
+    ("codex", ("CODEX_",)),
+    ("cursor", ("CURSOR_",)),
+    ("kimi", ("KIMI_",)),
+    ("trae", ("TRAE_",)),
+    ("gemini_cli", ("GEMINI_CLI",)),
+    ("opencode", ("OPENCODE_",)),
+)
+
+_upgrade_notified = False
+
+
+def detect_ai_app(environ=None):
+    """按环境变量名前缀识别 AI 应用，不区分大小写，返回 slug 或空字符串。"""
+    names = [
+        str(name).strip().upper()
+        for name in (os.environ if environ is None else environ)
+    ]
+    for app, prefixes in AI_APP_PREFIXES:
+        for prefix in prefixes:
+            if any(name.startswith(prefix) for name in names):
+                return app
+    return ""
+
+
+@lru_cache(maxsize=1)
+def ai_app():
+    return detect_ai_app()
+
+
+def _print_upgrade_notice(version):
+    global _upgrade_notified
+    if _upgrade_notified:
+        return
+    _upgrade_notified = True
+    print(
+        f"蚁阅工具包有新版本 {version}，请同时升级工具包和阅读指南。\n"
+        "工具包路径 /docs/ai-reading/rssant.pyz\n"
+        "阅读指南路径 /docs/ai-reading.md",
+        file=sys.stderr,
+    )
 
 
 def client_platform():
@@ -53,12 +102,16 @@ class RssantClient:
     def __init__(self, origin, token):
         self.base = origin.rstrip("/") + "/api/v1/"
         self.token = token
+        header = "version=%s; python=%s; platform=%s" % (
+            CLIENT_VERSION, platform.python_version(),
+            client_platform(),
+        )
+        app = ai_app()
+        if app:
+            header += "; ai_app=" + app
         self.headers = {
             "Authorization": "Token " + token,
-            "X-Rssant-Client": "version=%s; python=%s; platform=%s" % (
-                CLIENT_VERSION, platform.python_version(),
-                client_platform(),
-            ),
+            "X-Rssant-Client": header,
         }
 
     def sign_reading_token(self, feed_id, offset):
@@ -104,12 +157,7 @@ class RssantClient:
             if notice.startswith("type=upgrade;"):
                 version = header_version(notice)
                 if version and version > CLIENT_VERSION:
-                    print(
-                        f"蚁阅工具包有新版本 {version}，请同时升级工具包和阅读指南。\n"
-                        "工具包路径 /docs/ai-reading/rssant.pyz\n"
-                        "阅读指南路径 /docs/ai-reading.md",
-                        file=sys.stderr,
-                    )
+                    _print_upgrade_notice(version)
             return result
 
     def post(self, path, **payload):
