@@ -43,13 +43,13 @@ def visible_stories(feeds, cutoff):
         feed_id, offset = StoryId.decode(pk)
         result[feed_id][offset] = published
     missing = [fid for fid, (low, end) in bounds.items() if len(result[fid]) < end - low]
-    legacy = Story.objects.filter(feed_id__in=missing, dt_published__lte=cutoff)
+    legacy = Story.objects.filter(feed_id__in=missing).filter(Q(dt_published__lte=cutoff) | Q(dt_published__isnull=True))
     for fid, offset, published in legacy.values_list('feed_id', 'offset', 'dt_published'):
         low, end = bounds[fid]
         if low <= offset < end:
             result[fid].setdefault(offset, published)
     return {
-        fid: {k: dt for k, dt in rows.items() if dt <= cutoff}
+        fid: {k: dt for k, dt in rows.items() if dt is None or dt <= cutoff}
         for fid, rows in result.items()
     }
 
