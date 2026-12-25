@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='120 120 784 784'%3E%3Cpath fill='%23788E9E' d='M873 150c0 200-16 445-147 576S349 873 149 873c0-200 17-444 149-575S674 150 874 150z'/%3E%3Cg transform='translate(350 350)' fill='%23fff'%3E%3Cpath d='M0 0c177 0 321 142 324 319v5h-54v-4C267 174 150 57 4 54H0V0z'/%3E%3Cpath d='M0 108c118 0 214 95 216 212v4h-54v-3c0-87-72-158-159-159H0v-54z'/%3E%3Ccircle cx='50' cy='274' r='50'/%3E%3C/g%3E%3C/svg%3E">
-<title>__PAGE_TITLE__</title>
+<title>${PAGE_TITLE}</title>
 <script>
 (function(){
   try {
@@ -92,6 +92,7 @@ html, body {
   background: var(--bg-paper);
   color: var(--text-body);
   font-family: var(--font-sans);
+  overflow-wrap: break-word;
   overflow-wrap: anywhere;
   font-size: 14px;
   line-height: 1.6;
@@ -113,14 +114,15 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
 
 /* 左栏：精选与速读统一全宽列表 */
 .sidebar {
-  width: clamp(340px, 27vw, 480px);
+  width: 27vw;
+  max-width: 480px;
   flex-shrink: 0;
   background: var(--bg-paper);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   height: 100%;
-  min-width: 0;
+  min-width: 340px;
 }
 
 .sidebar-head {
@@ -130,11 +132,10 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
   flex-shrink: 0;
 }
 
-.brand-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.brand-group { display: flex; align-items: center; min-width: 0; }
 .brand-mark { width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .brand-mark svg { width: 24px; height: 24px; display: block; }
 .brand-logo-leaf { fill: #788E9E; }
@@ -167,12 +168,10 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
 }
 .group-left {
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
 }
 .group-hint {
   font-size: 12px;
@@ -222,7 +221,6 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
   margin-bottom: 4px;
   font-size: 12px;
   color: var(--text-muted);
@@ -232,7 +230,6 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 6px;
   overflow: hidden;
   font-weight: 500;
   color: var(--text-muted);
@@ -311,7 +308,6 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
   font-size: 12px;
   color: var(--text-faint);
   margin-bottom: 6px;
@@ -347,14 +343,12 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
   flex-shrink: 0;
 }
-.reader-bar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.reader-bar-left { display: flex; align-items: center; min-width: 0; }
 .back-btn {
   display: none;
   align-items: center;
-  gap: 4px;
   height: 36px;
   padding: 0 8px 0 2px;
   border-radius: 6px;
@@ -367,7 +361,7 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
 .back-btn:hover { background: var(--bg-hover); }
 .reader-crumb { font-size: 13px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.reader-tools { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.reader-tools { display: flex; align-items: center; flex-shrink: 0; }
 .tool-group { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
 .tool-btn {
   height: 30px;
@@ -393,7 +387,6 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
   color: var(--text-muted);
   display: inline-flex;
   align-items: center;
-  gap: 4px;
   white-space: nowrap;
 }
 .tool-link:hover { background: var(--bg-hover); color: var(--text-strong); text-decoration: none; }
@@ -407,10 +400,9 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
   margin-bottom: 10px;
 }
-.article-source { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--text-muted); }
+.article-source { display: flex; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--text-muted); }
 .source-cat { color: var(--accent); font-weight: 500; }
 .source-kind { color: var(--text-faint); font-size: 12px; }
 
@@ -448,7 +440,6 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 12px;
   font-size: 13px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -481,7 +472,6 @@ button { font: inherit; color: inherit; background: transparent; border: 0; padd
 .section-rule {
   display: flex;
   align-items: center;
-  gap: 12px;
   margin: 26px 0 22px;
   color: var(--text-faint);
   font-size: 12px;
@@ -517,11 +507,49 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
 .lightbox-img { max-width: 90vw; max-height: 84vh; border-radius: 6px; background: var(--bg-paper); }
 .lightbox-close { position: fixed; top: 16px; right: 20px; height: 36px; padding: 0 14px; border-radius: 18px; background: rgba(28, 30, 33, 0.85); color: #fff; font-size: 13px; }
 
+/* Adjacent margins also work in Chromium versions without flex gap. */
+.brand-title, #digestSwitcher, .group-hint, .reader-crumb { margin-left: 8px; }
+.group-count, .lang-tag, .reader-tools > * + * { margin-left: 6px; }
+.item-time, .quick-time { margin-left: 10px; }
+.back-btn span { margin-left: 4px; }
+.reader-tools, .lang-switch { margin-left: 12px; }
+.article-source > * { margin-right: 8px; }
+.article-meta span { margin: 0 12px 4px 0; }
+.article-meta { margin-bottom: -4px; }
+.section-rule::before { margin-right: 12px; }
+.section-rule::after, #syncToastAction { margin-left: 12px; }
+.list-item, .quick-card, .next-story-btn { color: inherit; text-decoration: none !important; }
+.prose audio, .prose video { max-width: 100%; }
+
+/* The whole issue remains readable until enhancement succeeds. */
+.app:not(.ready) .reader-bar, .app:not(.ready) .lang-switch,
+.ready .origin, .ready .reader-column > article:not(.current),
+.ready .original > summary, .ready .original > .article-title,
+.ready .show-original > .prose, .return-list { display: none; }
+.app:not(.ready) .reader-column { padding-top: 0; }
+.app:not(.ready) .reader-column > article { padding: 28px 0 48px; border-bottom: 1px solid var(--border); }
+.app:not(.ready) .prose img { cursor: auto; }
+.app:not(.ready) .original { margin-top: 18px; }
+summary { cursor: pointer; color: var(--link); }
+details.digest-select { position: relative; }
+.digest-select > div {
+  position: absolute; right: 0; top: 100%; z-index: 1;
+  max-height: 60vh; overflow: auto; background: var(--bg-paper); border: 1px solid var(--border);
+}
+.digest-select a { display: block; padding: 6px 12px; white-space: nowrap; }
+
 @media (max-width: 899px) {
+  .app:not(.ready), .app:not(.ready) .reader, .app:not(.ready) .sidebar,
+  .app:not(.ready) .reader-scroll, .app:not(.ready) .sidebar-list {
+    display: block; height: auto; overflow: visible;
+  }
+  .app:not(.ready) .return-list { display: block; margin-top: 20px; }
+  .app:not(.ready) .reader-column > .empty-state { display: none; }
+  .reader-tools { margin-left: 6px; }
   .empty-mobile { display: block; }
   .item-title, .quick-title { font-size: 16px; }
   .item-sub, .quick-summary { font-size: 14px; }
-  .sidebar { width: 100%; border-right: 0; }
+  .sidebar { width: 100%; min-width: 0; max-width: none; border-right: 0; }
   .list-item.active { background: transparent; border-left-color: transparent; }
   .quick-card.active { background: transparent; border-left-color: transparent; }
   .reader { display: none; width: 100%; }
@@ -529,7 +557,7 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
   .app.mobile-reading .reader { display: flex; }
   .back-btn { display: inline-flex; }
   .reader-crumb { display: none; }
-  .reader-bar { padding: 0 12px; gap: 6px; }
+  .reader-bar { padding: 0 12px; }
   .tool-btn { padding: 0 8px; }
   .tool-link { padding: 0 8px; }
   .reader-column { padding: 24px 18px 64px; }
@@ -542,11 +570,10 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
   left: 50%;
   bottom: 20px;
   transform: translateX(-50%);
-  width: max-content;
-  max-width: min(560px, calc(100vw - 24px));
+  width: calc(100vw - 24px);
+  max-width: 560px;
   display: none;
   align-items: center;
-  gap: 12px;
   padding: 10px 14px;
   background: var(--bg-paper);
   border: 1px solid var(--border);
@@ -562,7 +589,7 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
 </style>
 </head>
 <body>
-<div class="app" id="app">
+<div class="app" id="app"${READING_API}>
   <aside class="sidebar" aria-label="每日精选与速读列表">
     <header class="sidebar-head">
       <div class="brand-group">
@@ -578,9 +605,9 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
         </span>
         <span class="brand-title">蚁阅·每日精选</span>
       </div>
-      <div id="digestSwitcher"></div>
+      <div id="digestSwitcher">${SWITCHER}</div>
     </header>
-    <nav class="sidebar-list" id="sidebarList"></nav>
+    <nav class="sidebar-list" id="sidebarList">${SIDEBAR}</nav>
   </aside>
 
   <main class="reader" aria-label="文章阅读区">
@@ -608,7 +635,7 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
       </div>
     </header>
     <div class="reader-scroll" id="readerScroll">
-      <div class="reader-column" id="readerContent"></div>
+      <div class="reader-column" id="readerContent">${ARTICLES}</div>
     </div>
   </main>
 </div>
@@ -622,10 +649,8 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
 
 <div class="sync-toast" id="syncToast" role="status" aria-live="polite"><span id="syncToastText"></span><button type="button" id="syncToastAction">重试</button></div>
 
-<script id="digest-data" type="application/json">__DIGEST_JSON__</script>
 <script>
 (function () {
-  var DATA = JSON.parse(document.getElementById('digest-data').textContent);
   var app = document.getElementById('app');
   var digestSwitcher = document.getElementById('digestSwitcher');
   var sidebarList = document.getElementById('sidebarList');
@@ -638,28 +663,16 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
   var lightboxImg = document.getElementById('lightboxImg');
   var lightboxClose = document.getElementById('lightboxClose');
 
-  var ALL_ITEMS = [];
-  (DATA.featured || []).forEach(function (s, idx) {
-    ALL_ITEMS.push(Object.assign({}, s, { _id: 'f-' + (idx + 1), _kind: 'featured' }));
-  });
-  (DATA.quick_reads || []).forEach(function (s, idx) {
-    ALL_ITEMS.push(Object.assign({}, s, { _id: 'q-' + (idx + 1), _kind: 'quick' }));
-  });
-
+  var articles = Array.from(readerContent.children).filter(function (el) { return el.tagName === 'ARTICLE'; });
+  var entries = sidebarList.querySelectorAll('[data-item]');
+  var currentIndex = -1;
   var SIZES = [14, 16, 18, 20];
-  var currentId = ALL_ITEMS.length > 0 ? ALL_ITEMS[0]._id : '';
-  var langMode = {}; // 按文章记住 zh / orig，默认 zh
-  var visited = {};
   var syncState = {};
   var syncPending = {};
   var inFlight = {};
   var syncDisabled = false;
   var permanentClosed = false;
   var savedListScroll = 0;
-
-  function esc(s) {
-    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
 
   function toastBox() { return document.getElementById('syncToast'); }
   function toastText() { return document.getElementById('syncToastText'); }
@@ -695,7 +708,7 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
   }
 
   function requestMarkRead(item) {
-    var url = DATA.reading_api + 'reading.mark_read?feed_id=' + encodeURIComponent(item.feed_id) + '&offset=' + encodeURIComponent(item.offset) + '&token=' + encodeURIComponent(item.read_token);
+    var url = app.dataset.readingApi + 'reading.mark_read?feed_id=' + encodeURIComponent(item.dataset.feedId) + '&offset=' + encodeURIComponent(item.dataset.offset) + '&token=' + encodeURIComponent(item.dataset.readToken);
     return fetch(url, {method: 'GET', credentials: 'omit', keepalive: true}).then(function (response) {
       return response.text().then(function (text) {
         var body = null;
@@ -707,33 +720,31 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
   }
 
   function markRead(item) {
-    if (!item || !DATA.reading_api || !item.feed_id || item.offset === undefined || !item.read_token || syncDisabled) {
+    if (!item || !app.dataset.readingApi || !item.dataset.feedId || item.dataset.offset === undefined || !item.dataset.readToken || syncDisabled) {
       return Promise.resolve();
     }
-    if (syncState[item._id] === 'synced' || inFlight[item._id] || syncPending[item._id]) {
+    if (syncState[item.id] === 'synced' || inFlight[item.id] || syncPending[item.id]) {
       return Promise.resolve();
     }
-    inFlight[item._id] = true;
-    syncState[item._id] = 'syncing';
+    inFlight[item.id] = true;
+    syncState[item.id] = 'syncing';
     return requestMarkRead(item).then(function () {
-      delete inFlight[item._id];
-      syncState[item._id] = 'synced';
-      delete syncPending[item._id];
-      var btn = sidebarList.querySelector('[data-item="' + item._id + '"]');
-      if (btn) btn.classList.add('visited');
+      delete inFlight[item.id];
+      syncState[item.id] = 'synced';
+      delete syncPending[item.id];
       updatePendingToast();
     }).catch(function (err) {
-      delete inFlight[item._id];
+      delete inFlight[item.id];
       var status = err && err.status ? err.status : 0;
       var body = err && err.body ? err.body : null;
       if (isRetryableStatus(status)) {
-        syncState[item._id] = 'pending';
-        syncPending[item._id] = item;
+        syncState[item.id] = 'pending';
+        syncPending[item.id] = item;
         updatePendingToast();
       } else {
         syncDisabled = true;
         syncPending = {};
-        syncState[item._id] = 'failed';
+        syncState[item.id] = 'failed';
         showPermanentToast(permanentMessage(status, body));
       }
     });
@@ -747,211 +758,109 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
         return;
       }
       var item = items.shift();
-      delete syncPending[item._id];
-      delete syncState[item._id];
+      delete syncPending[item.id];
+      delete syncState[item.id];
       markRead(item).then(next);
     }
     next();
   }
 
-  function hasOrig(item) {
-    return Boolean(item.content_orig_html || item.title_orig);
+  function setupSwitcher() {
+    var links = digestSwitcher.querySelectorAll('a');
+    if (!links.length) return;
+    var select = document.createElement('select');
+    select.className = 'digest-select';
+    select.setAttribute('aria-label', '切换期号');
+    links.forEach(function (a) {
+      select.add(new Option(a.textContent, a.href, false, a.hasAttribute('aria-current')));
+    });
+    select.addEventListener('change', function () { location.href = select.value; });
+    digestSwitcher.replaceChild(select, digestSwitcher.firstElementChild);
   }
 
-  function renderSwitcher() {
-    if (DATA.digests && DATA.digests.length > 1) {
-      var html = '<select class="digest-select" aria-label="切换期号">';
-      DATA.digests.forEach(function (it) {
-        html += '<option value="' + esc(it.href) + '"' + (it.current ? ' selected' : '') + '>' + esc(it.date) + '</option>';
-      });
-      html += '</select>';
-      digestSwitcher.innerHTML = html;
-      digestSwitcher.querySelector('select').addEventListener('change', function (e) {
-        if (e.target.value) window.location.href = e.target.value;
-      });
-    } else {
-      digestSwitcher.innerHTML = '<span class="digest-date-static">' + esc(DATA.date) + '</span>';
+  function setLanguage(article, original) {
+    var details = article.querySelector('.original');
+    if (!details) return;
+    var title = article.querySelector('.article-head .article-title');
+    var other = details.querySelector('.article-title');
+    if (details.open !== original) {
+      article.querySelectorAll('.prose audio, .prose video').forEach(function (media) { media.pause(); });
+      var text = title.textContent;
+      title.textContent = other.textContent;
+      other.textContent = text;
     }
-  }
-
-  function renderSidebar() {
-    var html = '';
-    var featItems = ALL_ITEMS.filter(function (x) { return x._kind === 'featured'; });
-    var quickItems = ALL_ITEMS.filter(function (x) { return x._kind === 'quick'; });
-
-    if (featItems.length > 0) {
-      html += '<div class="group-head" id="grp-featured"><span class="group-left"><span class="group-name">精选</span><span class="group-count">' + featItems.length + '</span></span><span class="group-hint">值得细读</span></div>';
-      featItems.forEach(function (s) {
-        var cls = 'list-item' + (currentId === s._id ? ' active' : '') + (visited[s._id] ? ' visited' : '');
-        var badge = hasOrig(s) ? '<span class="lang-tag">译</span>' : '';
-        html += '<button type="button" class="' + cls + '" data-item="' + s._id + '">' +
-          '<div class="item-top"><span class="item-feed"><span class="feed-name">' + esc(s.feed_title) + '</span>' + badge + '</span><span class="item-time">' + esc(s.published_text) + '</span></div>' +
-          '<div class="item-title">' + esc(s.title) + '</div>' +
-          '<div class="item-sub">' + esc(s.one_liner || s.why_pick) + '</div>' +
-        '</button>';
-      });
-    }
-
-    if (quickItems.length > 0) {
-      html += '<div class="group-head" id="grp-quick"><span class="group-left"><span class="group-name">速读</span><span class="group-count">' + quickItems.length + '</span></span><span class="group-hint">快速浏览</span></div>';
-      html += '<div class="quick-list">';
-      quickItems.forEach(function (s) {
-        var cls = 'quick-card' + (currentId === s._id ? ' active' : '') + (visited[s._id] ? ' visited' : '');
-        var badge = hasOrig(s) ? '<span class="lang-tag">译</span>' : '';
-        html += '<button type="button" class="' + cls + '" data-item="' + s._id + '">' +
-          '<div class="quick-meta"><span class="quick-source"><span class="feed-name">' + esc(s.feed_title) + '</span>' + badge + '</span><span class="quick-time">' + esc(s.published_text) + '</span></div>' +
-          '<div class="quick-title">' + esc(s.title) + '</div>' +
-          '<div class="quick-summary">' + esc(s.one_liner) + '</div>' +
-        '</button>';
-      });
-      html += '</div>';
-    }
-
-    if (DATA.candidate_count) {
-      html += '<div class="sidebar-footer">本期共从 ' + DATA.candidate_count + ' 篇更新中筛选</div>';
-    }
-
-    if (!ALL_ITEMS.length) html = '<div class="empty-state empty-mobile">本期暂无入选文章</div>' + html;
-    sidebarList.innerHTML = html;
-    sidebarList.querySelectorAll('[data-item]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        selectItem(btn.getAttribute('data-item'), true);
-      });
+    details.open = original;
+    article.querySelector('.body-label').textContent = original ? '英文原文' : '中文全文（AI 翻译）';
+    article.classList.toggle('show-original', original);
+    article.querySelectorAll('[data-lang]').forEach(function (button) {
+      button.classList.toggle('active', (button.dataset.lang === 'orig') === original);
     });
   }
 
-  function prepareProse(body, link) {
-    // 相对地址以文章原址为基准，页内脚注留在当前正文。
-    function resolveUrl(value) {
-      try { return new URL(value, link).href; } catch (e) { return value; }
-    }
-    body.querySelectorAll('a[href]').forEach(function (a) {
-      var href = a.getAttribute('href');
-      if (href.startsWith('#')) {
-        a.removeAttribute('target');
-        return;
-      }
-      a.href = resolveUrl(href);
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-    });
-    body.querySelectorAll('img').forEach(function (img) {
-      img.referrerPolicy = 'no-referrer';
-      img.loading = 'lazy';
-      var src = img.getAttribute('src');
-      if (src) img.src = resolveUrl(src);
-      img.addEventListener('click', function (ev) {
-        ev.preventDefault();
-        if (!img.src) return;
-        lightboxImg.alt = img.alt;
-        lightboxImg.src = img.src;
-        lightbox.showModal();
-      });
-    });
-  }
-
-  function renderArticle(id, markVisited) {
-    var idx = ALL_ITEMS.findIndex(function (x) { return x._id === id; });
-    if (idx === -1) {
-      readerCrumb.textContent = DATA.date;
-      originLink.hidden = true;
-      readerContent.innerHTML = '<div class="empty-state"><h1 class="empty-title">本期暂无入选文章</h1></div>';
-      return;
-    }
-    var s = ALL_ITEMS[idx];
-    if (markVisited !== false) visited[s._id] = 1;
-    var mode = langMode[s._id] || 'zh';
-    var showOrig = mode === 'orig' && hasOrig(s);
-
-    readerCrumb.textContent = s.feed_title;
-    if (s.link) { originLink.href = s.link; originLink.hidden = false; } else { originLink.hidden = true; }
-
-    var titleText = (showOrig && s.title_orig) ? s.title_orig : s.title;
-    var bodyHtml = (showOrig && s.content_orig_html) ? s.content_orig_html : s.content_html;
-    var metaParts = ['<span>' + esc(s.feed_title) + '</span>'];
-    if (s.author) metaParts.push('<span>' + esc(s.author) + '</span>');
-    if (s.published_text) metaParts.push('<span>' + esc(s.published_text) + '</span>');
-    if (s.read_minutes) metaParts.push('<span>约 ' + s.read_minutes + ' 分钟</span>');
-
-    var html = '<article><header class="article-head"><div class="article-top-row">';
-    html += '<div class="article-source">' +
-      (s.category ? '<span class="source-cat">' + esc(s.category) + '</span>' : '') +
-      '<span class="source-kind">' + (s._kind === 'featured' ? '精选' : '速读') + '</span></div>';
-    if (hasOrig(s)) {
-      html += '<div class="lang-switch" role="group" aria-label="语言切换">' +
-        '<button type="button" data-lang="zh"' + (!showOrig ? ' class="active"' : '') + '>中文</button>' +
-        '<button type="button" data-lang="orig"' + (showOrig ? ' class="active"' : '') + '>英文</button>' +
-      '</div>';
-    }
-    html += '</div>';
-    html += '<h1 class="article-title">' + esc(titleText) + '</h1>';
-    html += '<div class="article-meta">' + metaParts.join('') + '</div>';
-    html += '</header>';
-
-    if (s._kind === 'featured' && (s.why_pick || (s.takeaways && s.takeaways.length) || s.digest_html || s.quote)) {
-      html += '<section class="digest-block"><div class="digest-label">AI 导读</div>';
-      if (s.why_pick) html += '<p class="digest-why">' + esc(s.why_pick) + '</p>';
-      if (s.takeaways && s.takeaways.length) {
-        html += '<ul class="digest-points">';
-        s.takeaways.forEach(function (pt) { html += '<li>' + esc(pt) + '</li>'; });
-        html += '</ul>';
-      }
-      if (s.digest_html) html += '<div>' + s.digest_html + '</div>';
-      if (s.quote) html += '<blockquote class="digest-quote">' + esc(s.quote) + '</blockquote>';
-      html += '</section>';
-    } else if (s._kind === 'quick' && s.one_liner) {
-      html += '<section class="quick-note-block"><div class="digest-label">AI 摘要</div><p class="digest-why">' + esc(s.one_liner) + '</p></section>';
-    }
-
-    html += '<div class="section-rule">' + (s.summary_only ? '原文摘要' : showOrig ? '英文原文' : (hasOrig(s) ? '中文全文（AI 翻译）' : '完整正文')) + '</div>';
-    if (s.audio_url) html += '<audio controls preload="none" src="' + esc(s.audio_url) + '"></audio>';
-    html += '<div class="prose" id="proseBody"></div>';
-
-    var next = ALL_ITEMS[idx + 1];
-    if (next) {
-      var nextTag = next._kind === 'featured' ? '精选' : '速读';
-      html += '<div class="next-story"><div class="section-rule">下一篇</div>' +
-        '<button type="button" class="next-story-btn" data-next="' + next._id + '">' +
-          '<div class="next-story-feed">' + nextTag + ' · ' + esc(next.feed_title) + '</div>' +
-          '<div class="next-story-title">' + esc(next.title) + '</div>' +
-        '</button></div>';
-    }
-    html += '</article>';
-    readerContent.innerHTML = html;
-
-    readerContent.querySelectorAll('[data-lang]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        langMode[s._id] = b.getAttribute('data-lang');
-        var keepTop = readerScroll.scrollTop;
-        renderArticle(s._id);
-        readerScroll.scrollTop = keepTop;
-      });
-    });
-    var nextBtn = readerContent.querySelector('[data-next]');
-    if (nextBtn) {
-      nextBtn.addEventListener('click', function () {
-        selectItem(nextBtn.getAttribute('data-next'), true);
-      });
-    }
-    var prose = document.createElement('template');
-    prose.innerHTML = bodyHtml || '<p>暂无正文。</p>';
-    prepareProse(prose.content, s.link);
-    document.getElementById('proseBody').appendChild(prose.content);
-  }
-
-  function selectItem(id, openMobile) {
+  function selectItem(index, openMobile) {
+    var article = articles[index];
+    if (!article) return;
     if (openMobile && window.innerWidth < 900 && !app.classList.contains('mobile-reading')) {
       savedListScroll = sidebarList.scrollTop;
-    }
-    currentId = id;
-    renderArticle(id);
-    renderSidebar();
-    markRead(ALL_ITEMS.find(function (item) { return item._id === id; }));
-    readerScroll.scrollTop = 0;
-    if (openMobile && window.innerWidth < 900) {
       app.classList.add('mobile-reading');
     }
+    if (currentIndex !== index && articles[currentIndex]) {
+      articles[currentIndex].querySelectorAll('audio, video').forEach(function (media) { media.pause(); });
+      articles[currentIndex].classList.remove('current');
+      entries[currentIndex].classList.remove('active');
+    }
+    currentIndex = index;
+    article.classList.add('current');
+    entries[index].classList.add('active');
+    readerCrumb.textContent = entries[index].querySelector('.feed-name').textContent;
+    var origin = article.querySelector('.origin');
+    originLink.hidden = !origin;
+    if (origin) originLink.href = origin.href;
+    readerScroll.scrollTop = 0;
+    if (openMobile || window.innerWidth >= 900) {
+      entries[index].classList.add('visited');
+      markRead(article);
+    }
   }
+
+  function openFragment() {
+    var target = document.getElementById(location.hash.slice(1));
+    if (!target || !readerContent.contains(target)) return false;
+    var article = target.closest('.reader-column > article');
+    var index = articles.indexOf(article);
+    if (index < 0) return false;
+    selectItem(index, true);
+    if (target !== article) {
+      setLanguage(article, !!target.closest('.original'));
+      requestAnimationFrame(function () { target.scrollIntoView(); });
+    }
+    return true;
+  }
+
+  entries.forEach(function (entry, index) {
+    entry.addEventListener('click', function (event) {
+      if (!app.classList.contains('ready')) return;
+      event.preventDefault();
+      selectItem(index, true);
+    });
+  });
+  readerContent.addEventListener('click', function (event) {
+    if (!app.classList.contains('ready')) return;
+    var next = event.target.closest('[data-next]');
+    if (next) {
+      event.preventDefault();
+      selectItem(currentIndex + 1, true);
+    } else if (event.target.hasAttribute('data-lang')) {
+      var top = readerScroll.scrollTop;
+      setLanguage(articles[currentIndex], event.target.dataset.lang === 'orig');
+      readerScroll.scrollTop = top;
+    } else if (event.target.tagName === 'IMG' && event.target.src) {
+      event.preventDefault();
+      lightboxImg.alt = event.target.alt;
+      lightboxImg.src = event.target.src;
+      lightbox.showModal();
+    }
+  });
 
   backBtn.addEventListener('click', function () {
     app.classList.remove('mobile-reading');
@@ -997,10 +906,9 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
     if (lightbox.open || ev.target.tagName === 'SELECT' || window.innerWidth < 900) return;
     var step = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[ev.key];
     if (!step) return;
-    var idx = ALL_ITEMS.findIndex(function (item) { return item._id === currentId; });
-    if (ALL_ITEMS[idx + step]) {
+    if (articles[currentIndex + step]) {
       ev.preventDefault();
-      selectItem(ALL_ITEMS[idx + step]._id, false);
+      selectItem(currentIndex + step, false);
       sidebarList.querySelector('.active').scrollIntoView({block: 'nearest'});
     }
   });
@@ -1009,13 +917,11 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
     if (syncDisabled) { permanentClosed = true; hideToast(); return; }
     retryPending();
   });
-  renderSwitcher();
+  setupSwitcher();
   syncThemeButtons();
-  renderArticle(currentId, window.innerWidth >= 900);
-  renderSidebar();
-  if (window.innerWidth >= 900) {
-    markRead(ALL_ITEMS.find(function (item) { return item._id === currentId; }));
-  }
+  if (!openFragment()) selectItem(0, false);
+  app.classList.add('ready');
+  window.addEventListener('hashchange', openFragment);
 })();
 </script>
 </body>

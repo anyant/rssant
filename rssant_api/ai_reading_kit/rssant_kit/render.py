@@ -3,8 +3,10 @@ import json
 import pkgutil
 from datetime import datetime
 from pathlib import Path
+from string import Template
 from urllib.parse import urlsplit
 
+from .prose import Prose
 from .store import BEIJING
 
 
@@ -58,6 +60,153 @@ def _story(row, rank, sign=None):
     return result
 
 
+def _esc(value):
+    return html.escape(str(value)) if value is not None else ""
+
+
+def _switcher(data):
+    date = _esc(data["date"])
+    if len(data["digests"]) < 2:
+        return f'<span class="digest-date-static">{date}</span>'
+    links = []
+    for item in data["digests"]:
+        current = ' aria-current="page"' if item["current"] else ""
+        links.append(f'<a href="{_esc(item["href"])}"{current}>{_esc(item["date"])}</a>')
+    return f'<details class="digest-select"><summary>{date}</summary><div>{"".join(links)}</div></details>'
+
+
+def _entry(story, key, featured):
+    if featured:
+        card, row, source, prefix, summary = "list-item", "item-top", "item-feed", "item", "item-sub"
+        short = story["one_liner"] or story["why_pick"]
+    else:
+        card, row, source, prefix, summary = "quick-card", "quick-meta", "quick-source", "quick", "quick-summary"
+        short = story["one_liner"]
+    badge = '<span class="lang-tag">译</span>' if story["content_orig_html"] else ""
+    return (
+        f'<a class="{card}" data-item="{key}" href="#story-{key}">'
+        f'<div class="{row}"><span class="{source}">'
+        f'<span class="feed-name">{_esc(story["feed_title"])}</span>{badge}</span>'
+        f'<span class="{prefix}-time">{_esc(story["published_text"])}</span></div>'
+        f'<div class="{prefix}-title">{_esc(story["title"])}</div>'
+        f'<div class="{summary}">{_esc(short)}</div></a>'
+    )
+
+
+def _guide(s, featured):
+    if not featured:
+        if not s["one_liner"]:
+            return ""
+        return (
+            '<section class="quick-note-block"><div class="digest-label">AI 摘要</div>'
+            f'<p class="digest-why">{_esc(s["one_liner"])}</p></section>'
+        )
+    parts = []
+    if s["why_pick"]:
+        parts.append(f'<p class="digest-why">{_esc(s["why_pick"])}</p>')
+    if s["takeaways"]:
+        points = "".join(f"<li>{_esc(p)}</li>" for p in s["takeaways"])
+        parts.append(f'<ul class="digest-points">{points}</ul>')
+    if s["digest_html"]:
+        parts.append(f'<div>{s["digest_html"]}</div>')
+    if s["quote"]:
+        parts.append(f'<blockquote class="digest-quote">{_esc(s["quote"])}</blockquote>')
+    if not parts:
+        return ""
+    return '<section class="digest-block"><div class="digest-label">AI 导读</div>' + "".join(parts) + "</section>"
+
+
+def _article(key, kind, s, following):
+    attrs = ""
+    if s.get("read_token"):
+        attrs = (
+            f' data-feed-id="{_esc(s["feed_id"])}" data-offset="{_esc(s["offset"])}"'
+            f' data-read-token="{_esc(s["read_token"])}"'
+        )
+    meta = [s["feed_title"], s["author"], s["published_text"]]
+    if s["read_minutes"]:
+        meta.append(f'约 {s["read_minutes"]} 分钟')
+    byline = "".join(f"<span>{_esc(value)}</span>" for value in meta if value)
+    parts = [
+        f'<article id="story-{key}"{attrs}><header class="article-head">',
+        '<div class="article-top-row"><div class="article-source">',
+    ]
+    if s["category"]:
+        parts.append(f'<span class="source-cat">{_esc(s["category"])}</span>')
+    parts.append(f'<span class="source-kind">{kind}</span></div>')
+    if s["link"]:
+        parts.append(
+            f'<a class="origin" href="{_esc(s["link"])}" target="_blank" rel="noopener noreferrer">访问原站 ↗</a>'
+        )
+    label = "原文摘要" if s["summary_only"] else "完整正文"
+    if s["content_orig_html"]:
+        label = "中文全文（AI 翻译）"
+        parts.append(
+            '<div class="lang-switch" role="group" aria-label="语言切换">'
+            '<button type="button" data-lang="zh" class="active">中文</button>'
+            '<button type="button" data-lang="orig">英文</button></div>'
+        )
+    parts.extend([
+        f'</div><h1 class="article-title">{_esc(s["title"])}</h1>',
+        f'<div class="article-meta">{byline}</div></header>',
+        _guide(s, kind == "精选"),
+        f'<div class="section-rule body-label">{label}</div>',
+    ])
+    if s["audio_url"]:
+        parts.append(f'<audio controls preload="none" src="{_esc(s["audio_url"])}"></audio>')
+    body = Prose(key, s["link"]).render(s["content_html"])
+    parts.append(f'<div class="prose">{body}</div>')
+    if s["content_orig_html"]:
+        original = Prose("orig-" + key, s["link"]).render(s["content_orig_html"])
+        parts.append(
+            '<details class="original"><summary>英文原文</summary>'
+            f'<h1 class="article-title">{_esc(s["title_orig"])}</h1>'
+            f'<div class="prose">{original}</div></details>'
+        )
+    if following:
+        next_key, next_kind, other = following
+        parts.append(
+            '<div class="next-story"><div class="section-rule">下一篇</div>'
+            f'<a class="next-story-btn" data-next="{next_key}" href="#story-{next_key}">'
+            f'<div class="next-story-feed">{next_kind} · {_esc(other["feed_title"])}</div>'
+            f'<div class="next-story-title">{_esc(other["title"])}</div></a></div>'
+        )
+    parts.append('<a class="return-list" href="#app">返回目录</a></article>')
+    return "".join(parts)
+
+
+def _render_page(template, data):
+    sidebar, stories = [], []
+    for group, name, hint in (("featured", "精选", "值得细读"), ("quick", "速读", "快速浏览")):
+        items = data["featured" if group == "featured" else "quick_reads"]
+        if not items:
+            continue
+        sidebar.append(
+            f'<div class="group-head" id="grp-{group}"><span class="group-left">'
+            f'<span class="group-name">{name}</span><span class="group-count">{len(items)}</span>'
+            f'</span><span class="group-hint">{hint}</span></div>'
+        )
+        for story in items:
+            key = f'{group[0]}-{story["rank"]}'
+            sidebar.append(_entry(story, key, group == "featured"))
+            stories.append((key, name, story))
+    if not stories:
+        sidebar.append('<div class="empty-state empty-mobile">本期暂无入选文章</div>')
+    if data["candidate_count"]:
+        sidebar.append(f'<div class="sidebar-footer">本期共从 {data["candidate_count"]} 篇更新中筛选</div>')
+    articles = "".join(
+        _article(*story, following) for story, following in zip(stories, stories[1:] + [None])
+    )
+    api = data.get("reading_api")
+    return Template(template).substitute(
+        PAGE_TITLE=_esc(data["title"]),
+        READING_API=f' data-reading-api="{_esc(api)}"' if api else "",
+        SWITCHER=_switcher(data),
+        SIDEBAR="".join(sidebar),
+        ARTICLES=articles or '<div class="empty-state"><h1 class="empty-title">本期暂无入选文章</h1></div>',
+    )
+
+
 def render_custom_digest(
     meta, featured, quick_reads=(), *, template_html=None, digests=(), others=None,
     reading=None,
@@ -83,11 +232,12 @@ def render_custom_digest(
     )
     if reading is not None:
         data["reading_api"] = reading["api"]
-    template = template_html or pkgutil.get_data(__package__, "template.html").decode()
+    if not template_html:
+        return _render_page(pkgutil.get_data(__package__, "template.html").decode(), data)
     encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace(
         "</", "<\\/"
     )
-    return template.replace("__PAGE_TITLE__", html.escape(data["title"])).replace(
+    return template_html.replace("__PAGE_TITLE__", html.escape(data["title"])).replace(
         "__DIGEST_JSON__", encoded
     )
 
