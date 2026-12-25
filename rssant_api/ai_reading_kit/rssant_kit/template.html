@@ -592,7 +592,8 @@ details.digest-select { position: relative; }
       white-space: nowrap;
     }
     .app:not(.ready) .reader-column > article > .return-list,
-    .app:not(.ready) [id]:target + .return-list { display: none; }
+    .app:not(.ready) [id]:target + .return-list,
+    .app:not(.ready) .reader-column > article:target > .return-list { display: none; }
   }
   .app:not(.ready) .brand-mark { display: none; }
   .app:not(.ready) .reader-column > .empty-state { display: none; }
