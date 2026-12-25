@@ -201,7 +201,6 @@ def _render_page(template, data):
     return Template(template).substitute(
         PAGE_TITLE=_esc(data["title"]),
         READING_API=f' data-reading-api="{_esc(api)}"' if api else "",
-        RETURN_LIST="",
         SWITCHER=_switcher(data),
         SIDEBAR="".join(sidebar),
         ARTICLES=articles or '<div class="empty-state"><h1 class="empty-title">本期暂无入选文章</h1></div>',
