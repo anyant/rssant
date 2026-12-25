@@ -1,10 +1,6 @@
 import logging
 import time
 
-from rssant_api.vip import (
-    VIP_NOTICE_HEADER, VIP_NOTICE_VERSION, expired_response, vip_expired,
-)
-
 from rssant_api.activity import (
     CLIENT_AI,
     READING_MARK_READ_PATH,
@@ -16,6 +12,8 @@ from rssant_api.activity import (
     record_daily_activity,
 )
 
+from rssant_api.ai_reading_kit.rssant_kit.client import CLIENT_VERSION, header_version
+
 LOG = logging.getLogger(__name__)
 
 
@@ -26,39 +24,16 @@ class RssantAccessLogMiddleware:
     def __call__(self, request):
         t_begin = time.monotonic()
         response = self.get_response(request)
-        if (response.status_code == 200 and detect_client(request) == CLIENT_AI
-                and self.is_ai_read_path(request.path)
-                and getattr(request, "user", None) is not None
-                and vip_expired(request.user)):
-            response = expired_response(request.user)
-        self.add_upgrade_notice(request, response)
+        client = request.META.get('HTTP_X_RSSANT_CLIENT')
+        if client and response.status_code == 200 and is_api_v1_path(request.path):
+            version = header_version(client)
+            if version and version < CLIENT_VERSION:
+                response['X-Rssant-Notice'] = f'type=upgrade; version={CLIENT_VERSION}'
         try:
             self.record(request, response, t_begin)
         except Exception:
             LOG.exception('access log middleware failed')
         return response
-
-
-    @staticmethod
-    def is_ai_read_path(path):
-        return path.startswith('/api/v1/story.query') or path in {
-            '/api/v1/story.get', '/api/v1/story.fetch_fulltext',
-            '/api/v1/feed.query',
-        }
-
-    @staticmethod
-    def add_upgrade_notice(request, response):
-        client = request.META.get('HTTP_X_RSSANT_CLIENT', '')
-        if not client or 'version=' not in client:
-            return
-        fields = {}
-        for part in client.split(';'):
-            if '=' in part:
-                key, value = part.strip().split('=', 1)
-                fields[key] = value
-        version = fields.get('version')
-        if version and version < VIP_NOTICE_VERSION:
-            response[VIP_NOTICE_HEADER] = f'type=upgrade; version={VIP_NOTICE_VERSION}'
 
     @staticmethod
     def record(request, response, t_begin):

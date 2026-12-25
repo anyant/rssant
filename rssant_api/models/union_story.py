@@ -1,6 +1,8 @@
+from collections import defaultdict
 from functools import cached_property
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from rssant_common.detail import Detail
@@ -20,6 +22,36 @@ from .story_service import STORY_SERVICE
 
 # 旧的数据里有些 summary 是 html 格式，需要转成 text 给页面展示
 _DATE_LAST_HTML_SUMMARY = timezone.datetime(2020, 8, 1, tzinfo=timezone.utc)
+
+
+def visible_stories(feeds, cutoff):
+    """按源批量读取保留窗口内的发布时间。与 StoryService 一致，优先使用 StoryInfo。"""
+    result = defaultdict(dict)
+    ranges = Q()
+    bounds = {}
+    for feed in feeds:
+        low = feed.retention_offset or 0
+        if low < feed.total_storys:
+            bounds[feed.id] = (low, feed.total_storys)
+            ranges |= Q(pk__range=(
+                StoryId.encode(feed.id, low),
+                StoryId.encode(feed.id, feed.total_storys - 1),
+            ))
+    if not bounds:
+        return {}
+    for pk, published in StoryInfo.objects.filter(ranges).values_list('pk', 'dt_published'):
+        feed_id, offset = StoryId.decode(pk)
+        result[feed_id][offset] = published
+    missing = [fid for fid, (low, end) in bounds.items() if len(result[fid]) < end - low]
+    legacy = Story.objects.filter(feed_id__in=missing, dt_published__lte=cutoff)
+    for fid, offset, published in legacy.values_list('feed_id', 'offset', 'dt_published'):
+        low, end = bounds[fid]
+        if low <= offset < end:
+            result[fid].setdefault(offset, published)
+    return {
+        fid: {k: dt for k, dt in rows.items() if dt <= cutoff}
+        for fid, rows in result.items()
+    }
 
 
 class UnionStory:
@@ -280,10 +312,8 @@ class UnionStory:
         return ret
 
     @classmethod
-    def _query_storys_by_feed(cls, feed_id, offset, size, detail, cutoff=None):
+    def _query_storys_by_feed(cls, feed_id, offset, size, detail):
         q = Story.objects.filter(feed_id=feed_id, offset__gte=offset)
-        if cutoff is not None:
-            q = q.filter(dt_published__lte=cutoff)
         detail = Detail.from_schema(detail, StoryDetailSchema)
         q = q.defer(*detail.exclude_fields)
         q = q.order_by('offset')[:size]
@@ -311,14 +341,14 @@ class UnionStory:
         return user_storys
 
     @classmethod
-    def _query_storys(cls, feed_id, offset, size, detail, cutoff=None):
-        storys = [] if cutoff is not None else cls._query_storys_by_story_service(
+    def _query_storys(cls, feed_id, offset, size, detail):
+        storys = cls._query_storys_by_story_service(
             feed_id, offset, size, detail=detail
         )
         got_offset_s = set(x.offset for x in storys)
         if len(storys) < size:
             for story in cls._query_storys_by_feed(
-                feed_id, offset, size, detail=detail, cutoff=cutoff
+                feed_id, offset, size, detail=detail
             ):
                 if story.offset not in got_offset_s:
                     storys.append(story)
@@ -348,20 +378,23 @@ class UnionStory:
             user_feed = q.get()
         except UserFeed.DoesNotExist as ex:
             raise FeedNotFoundError() from ex
-        if cutoff is None:
-            total = user_feed.feed.total_storys
+        total = user_feed.feed.total_storys
+        if cutoff:
+            rows = visible_stories([user_feed.feed], cutoff)
+            offsets = sorted(rows.get(feed_id, {}))
+            total = len(offsets)
+            if offset is None:
+                offset = sum(k < user_feed.story_offset for k in offsets)
+            # 分页按可见位置，文章链接仍使用原始 offset。
+            storys = STORY_SERVICE.batch_get_by_offset(
+                feed_id, offsets[offset:offset + size], detail=detail,
+            )
         else:
-            total = Story.objects.filter(feed_id=feed_id, dt_published__lte=cutoff).count()
-        if offset is None:
-            offset = user_feed.story_offset
-        # 保留策略删掉了窗口之前的文章，从窗口起点开始查，
-        # 避免老用户、新订阅从旧 offset 打开看到空页。
-        retention_offset = user_feed.feed.retention_offset or 0
-        if offset < retention_offset:
-            offset = retention_offset
-        if offset + size > total:
-            size = total - offset
-        storys = cls._query_storys(feed_id, offset, size, detail=detail, cutoff=cutoff)
+            if offset is None:
+                offset = user_feed.story_offset
+            offset = max(offset, user_feed.feed.retention_offset or 0)
+            size = max(0, min(size, total - offset))
+            storys = cls._query_storys(feed_id, offset, size, detail=detail) if size else []
         offset_s = [x.offset for x in storys]
         user_storys = cls._query_user_storys_by_offset(
             user_id, feed_id, offset_s
@@ -378,7 +411,7 @@ class UnionStory:
     @classmethod
     def query_recent_by_user(
         cls, user_id, feed_unionids=None, days=14, limit=100,
-        per_feed_limit=3, unread_only=False, detail=False,
+        per_feed_limit=3, unread_only=False, detail=False, cutoff=None,
     ):
         """最近新增：按收录时间取时间窗内的文章，每个订阅最多 per_feed_limit 篇。
 
@@ -416,6 +449,8 @@ class UnionStory:
                 pk__lte=StoryId.encode(feed.id, high),
                 dt_created__gte=since,
             ).order_by('-pk')
+            if cutoff:
+                infos = infos.filter(dt_published__lte=cutoff)
             if not detail_obj:
                 infos = infos.defer(*STORY_INFO_DETAIL_FEILDS)
             candidates.extend(
