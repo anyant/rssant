@@ -67,6 +67,16 @@ class VipTests(TestCase):
         self.assertFalse(self.post('story.get', **hidden).json()['is_read'])
         self.assertEqual(self.post('feed.get', id=self.fid).json()['num_unread_storys'], 1)
 
+    def test_set_read_batch_respects_vip_cutoff(self):
+        hidden = dict(feed_id=self.fid, offset=2)
+        visible = dict(feed_id=self.fid, offset=3)
+        response = self.post('story.set_read_batch', storys=[hidden, visible])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['num_updated'], 1)
+        self.assertTrue(self.post('story.get', **visible).json()['is_read'])
+        self.assertEqual(self.post('story.get', **hidden).status_code, 402)
+        self.assertEqual(self.post('feed.get', id=self.fid).json()['num_unread_storys'], 3)
+
     def test_ai_blocked_before_write(self):
         with patch.object(UserProfile, 'sync_vip_info', return_value=self.profile):
             response = self.api.post(
