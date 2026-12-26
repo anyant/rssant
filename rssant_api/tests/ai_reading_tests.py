@@ -14,6 +14,7 @@ from django.test import SimpleTestCase
 from rssant_api.ai_reading_kit.rssant_kit import (
     ReadingStore,
     RssantClient,
+    render_custom_digest,
     render_digest,
 )
 from rssant_api.ai_reading_kit.rssant_kit import client as client_module
@@ -61,14 +62,40 @@ class ReadingTests(SimpleTestCase):
             self.assertEqual(len(store.search(term)), 1)
         self.assertFalse(store.search('中检'))
         page = render_digest(store, day, standalone=True)
-        self.assertIn(r'<p>全表扫描<\/p>', page)
+        self.assertIn(r'<p>全表扫描</p>', page)
         self.assertNotIn('缓存</script>', page)
         with self.assertRaises(ValueError):
             store.save_digest(dict(payload, featured=[dict(item, offset=99)]))
         self.assertEqual(render_digest(store, day, standalone=True), page)
         store.save_digest(dict(payload, featured=[]))
         self.assertFalse(store.search('缓存'))
-        self.assertIn('"featured":[]', render_digest(store, day))
+        self.assertNotIn('id="grp-featured"', render_digest(store, day))
+
+    def test_static_articles(self):
+        body = (
+            '</div><style>body {display:none}</style><script>alert(1)</script>'
+            '<a href="#note">注</a><a name="note">内容</a>'
+            '<img src="../pic.jpg" onerror="alert(1)"><a href="javascript:alert(1)">链接</a>'
+            '<img srcset="/a,w_400.jpg 400w, /b.jpg 800w">'
+            '<div><b>未闭合'
+        )
+        story = dict(title='A&B', link='https://example.org/a/b', content_html=body)
+        translated = dict(story, title_zh='译文', content_zh_html=body)
+        page = render_custom_digest({}, [translated], [story])
+        self.assertNotIn('alert(1)', page)
+        self.assertNotIn('body {display:none}', page)
+        self.assertNotIn('digest-data', page)
+        self.assertIn('href="#story-q-1"', page)
+        self.assertIn('A&amp;B', page)
+        for prefix in ('f-1', 'orig-f-1', 'q-1'):
+            self.assertIn(f'href="#{prefix}-note"', page)
+            self.assertIn(f'name="{prefix}-note"', page)
+        self.assertEqual(page.count('未闭合</b></div>'), 3)
+        self.assertEqual(page.count('src="https://example.org/pic.jpg" loading="lazy"'), 3)
+        self.assertIn('srcset="https://example.org/a,w_400.jpg 400w, https://example.org/b.jpg 800w"', page)
+        self.assertIn('本期暂无入选文章', render_custom_digest({}, []))
+        custom = render_custom_digest({}, [], others=[story], template_html='__DIGEST_JSON__')
+        self.assertEqual(json.loads(custom)['quick_reads'][0]['content_html'], body)
 
     def test_translation_and_quick_reads(self):
         store = ReadingStore(':memory:')
@@ -92,14 +119,14 @@ class ReadingTests(SimpleTestCase):
             page.index('data-theme-btn="sepia"'),
             page.index('data-theme-btn="light"'),
         )
-        self.assertIn('"quick_reads":[{', page)
-        self.assertIn('"title":"云端"', page)
-        self.assertIn('"title_orig":"Cloud"', page)
-        self.assertIn(r'"content_orig_html":"<p>Network<\/p>"', page)
-        self.assertIn(r'"content_html":"<p>数据传输<\/p>"', page)
+        self.assertIn('id="story-q-1"', page)
+        self.assertIn('>云端</', page)
+        self.assertIn('>Cloud</', page)
+        self.assertIn(r'<p>Network</p>', page)
+        self.assertIn(r'<p>数据传输</p>', page)
         store.save_stories([dict(story, content='<p>Changed</p>')])
         self.assertFalse(store.search('数据传输'))
-        self.assertNotIn('"title":"云端"', render_digest(store, day))
+        self.assertNotIn('>云端</', render_digest(store, day))
 
     def test_missing_body(self):
         store = ReadingStore(':memory:')
@@ -133,9 +160,9 @@ class ReadingTests(SimpleTestCase):
             for _ in range(2):
                 store = ReadingStore(db)
                 page = render_digest(store, '2026-12-20')
-                self.assertIn('"quick_reads":[{', page)
-                self.assertIn('"summary_only":true', page)
-                self.assertIn('"content_html":"仅有摘要"', page)
+                self.assertIn('id="story-q-1"', page)
+                self.assertIn('>原文摘要</', page)
+                self.assertIn('>仅有摘要</', page)
                 store.conn.close()
 
     def test_reading_sync_render(self):
@@ -151,14 +178,14 @@ class ReadingTests(SimpleTestCase):
             'sign': lambda feed_id, offset: sign_reading_token(
                 'user-token', feed_id, offset),
         })
-        self.assertIn('"reading_api":"https://rssant.test/api/v1/"', page)
-        self.assertIn(f'"read_token":"{token}"', page)
-        self.assertIn('"feed_id":"abc"', page)
-        self.assertIn('"offset":1', page)
+        self.assertIn('data-reading-api="https://rssant.test/api/v1/"', page)
+        self.assertIn(f'data-read-token="{token}"', page)
+        self.assertIn('data-feed-id="abc"', page)
+        self.assertIn('data-offset="1"', page)
         self.assertNotIn('user-token', page)
         plain = render_digest(store, '2026-12-23')
-        self.assertNotIn('"reading_api":', plain)
-        self.assertNotIn('"read_token":', plain)
+        self.assertNotIn('data-reading-api=', plain)
+        self.assertNotIn('data-read-token=', plain)
         with self.assertRaises(ValueError):
             render_digest(store, '2026-12-23', reading={'api': 'https://x/'})
 
