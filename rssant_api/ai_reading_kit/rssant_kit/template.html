@@ -530,8 +530,6 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
 .ready .show-original > .prose, .return-list { display: none; }
 .app:not(.ready) .reader-column { padding-top: 0; }
 .app:not(.ready) .reader-column > article { padding: 28px 0 48px; border-bottom: 1px solid var(--border); }
-  .app:not(.ready) .reader-column > article .article-top-row { margin-bottom: 18px; }
-  .app:not(.ready) .reader-column > article .article-head { margin-bottom: 32px; }
 .app:not(.ready) .prose img { cursor: auto; }
 .app:not(.ready) .original { margin-top: 18px; }
 summary { cursor: pointer; color: var(--link); }
@@ -543,6 +541,8 @@ details.digest-select { position: relative; }
 .digest-select a { display: block; padding: 6px 12px; white-space: nowrap; }
 
 @media (max-width: 899px) {
+  .app:not(.ready) .reader-column > article .article-top-row { margin-bottom: 18px; }
+  .app:not(.ready) .reader-column > article .article-head { margin-bottom: 32px; }
   /* Keep fragment targets below the fixed masthead, including on Chromium 55. */
   .app:not(.ready) {
     position: absolute; top: 52px; bottom: 0; height: auto; display: block; overflow-y: auto;
