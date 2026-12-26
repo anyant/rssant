@@ -530,6 +530,8 @@ dialog.lightbox::backdrop { background: rgba(0, 0, 0, 0.72); }
 .ready .show-original > .prose, .return-list { display: none; }
 .app:not(.ready) .reader-column { padding-top: 0; }
 .app:not(.ready) .reader-column > article { padding: 28px 0 48px; border-bottom: 1px solid var(--border); }
+  .app:not(.ready) .reader-column > article .article-top-row { margin-bottom: 18px; }
+  .app:not(.ready) .reader-column > article .article-head { margin-bottom: 32px; }
 .app:not(.ready) .prose img { cursor: auto; }
 .app:not(.ready) .original { margin-top: 18px; }
 summary { cursor: pointer; color: var(--link); }
@@ -596,7 +598,7 @@ details.digest-select { position: relative; }
     .app:not(.ready) .reader-column > article:target > .return-list { display: none !important; }
     /* Keep fragment content below the shared sticky return link without changing flow. */
     .app:not(.ready) .reader-column :target {
-      padding-top: 44px;
+      padding-top: 60px;
       margin-top: -44px;
     }
   }
