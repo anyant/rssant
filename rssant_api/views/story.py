@@ -347,7 +347,7 @@ def story_set_read_batch(
     cutoff = vip_cutoff(request)
     if cutoff:
         rows = UnionStory.batch_get_by_feed_offset(request.user.id, list(keys))
-        keys = {(x.feed_id, x.offset) for x in rows if x.dt_published <= cutoff}
+        keys = {(x.feed_id.feed_id, x.offset) for x in rows if x.dt_published <= cutoff}
     count = UnionStory.set_read_batch(request.user.id, keys, is_read)
     return dict(num_updated=count)
 
