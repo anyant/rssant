@@ -25,7 +25,7 @@
 |----------|---------|------------|---------|
 | 订阅数量  |  不限    |   不限     |  不限     |
 | 使用方式  |  开箱即用 |  开箱即用  | 自己部署维护 |
-| 全部功能  |  支持    |  试用30天  |   支持     |
+| 全部功能  |  支持    |  试用15天  |   支持     |
 | 技术支持  |  优先    |   常规    |   常规    |
 
 会员版价格：**5元/月** 或者 **30元/年**  
@@ -41,17 +41,11 @@
 
 ## 反馈与协作
 
-蚁阅主仓库托管在 [码云](https://gitee.com/anyant/rssant) 上，[GitHub](https://github.com/anyant/rssant) 主要作为镜像仓库。  
+蚁阅主仓库托管在 [GitHub](https://github.com/anyant/rssant) 上，欢迎提交 Issue 和 Pull Request：  
 
-码云和 GitHub 均可提交 Issue:
-- https://gitee.com/anyant/rssant/issues
-- https://github.com/anyant/rssant/issues
+- [Issue](https://github.com/anyant/rssant/issues)
+- [Pull Request](https://github.com/anyant/rssant/pulls)
 
-码云和 GitHub 也均可提交 Pull Request:
-- https://gitee.com/anyant/rssant/pulls
-- https://github.com/anyant/rssant/pulls
-
-如果你有码云账号，建议到码云提交 Pull Request。  
 非常感谢你的支持！
 
 ## 部署文档
@@ -186,7 +180,7 @@ worker                           RUNNING   pid 21, uptime 0:10:03
 安装依赖
 
 ```
-git clone git@gitee.com:anyant/rssant.git
+git clone git@github.com:anyant/rssant.git
 cd rssant
 mise install python@3.8
 python -m venv .venv
@@ -237,7 +231,7 @@ bash deploy/rssant_asyncapi/build.sh
 #### 前端
 
 ```
-git clone git@gitee.com:anyant/rssant-web.git
+git clone git@github.com:anyant/rssant-web.git
 cd rssant-web
 mise install node@16
 npm install
