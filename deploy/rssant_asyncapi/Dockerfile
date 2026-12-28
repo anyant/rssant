@@ -18,15 +18,11 @@ RUN bash deploy/rssant_asyncapi/pyinstaller_build.sh && \
     /app/dist/run-asyncapi/run-asyncapi --help && \
     du -sh /app/dist/run-asyncapi
 
-FROM debian:bullseye-slim AS runtime
+FROM python:3.8.12-slim-bullseye AS runtime
 ENV LC_ALL=C.UTF-8 LANG=C.UTF-8
 WORKDIR /app
 ARG PYPI_MIRROR="https://mirrors.aliyun.com/pypi/simple/"
 ENV PIP_INDEX_URL=$PYPI_MIRROR PIP_DISABLE_PIP_VERSION_CHECK=1
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates && \
-    update-ca-certificates && \
-    rm -rf /var/lib/apt/lists/*
 
 FROM runtime AS check
 COPY --from=build /app/dist/run-asyncapi /app
