@@ -126,12 +126,13 @@ class RestRouter:
 
     @classmethod
     def _response_from_invalid(cls, ex):
+        message = ex.message
+        description = f'{ex.position}: {message}' if ex.position else message
         return cls._json_response({
-            'description': str(ex),
+            'description': description,
             'position': ex.position,
-            'message': ex.message,
+            'message': message,
             'field': ex.field,
-            'value': ex.value,
         }, status=400)
 
     @classmethod
