@@ -18,7 +18,7 @@ LOGURU_LOG_FORMAT = (
 
 LOGURU_HANDLER = {
     "sink": sys.stdout,
-    "colorize": True,
+    "colorize": False,
     "format": LOGURU_LOG_FORMAT,
     # diagnose and backtrace will cause deadlock, must disable it!
     "diagnose": False,
