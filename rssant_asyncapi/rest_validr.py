@@ -16,12 +16,13 @@ class ValidrRouteTableDef(RouteTableDef):
 
     @staticmethod
     def _response_from_invalid(ex):
+        message = ex.message
+        description = f'{ex.position}: {message}' if ex.position else message
         return json_response({
-            'description': str(ex),
+            'description': description,
             'position': ex.position,
-            'message': ex.message,
+            'message': message,
             'field': ex.field,
-            'value': ex.value,
         }, status=400)
 
     def decorate(self, f):

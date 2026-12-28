@@ -76,6 +76,21 @@ def log_access(*, user_id, client, ip, method, path, status, duration_ms):
     )
 
 
+def log_api_error(*, user_id, client, ip, method, path, status, duration_ms, errors):
+    message = (
+        'API_ERROR user_id=%s client=%s ip=%s method=%s path=%s status=%s '
+        'duration_ms=%s errors=%s'
+    )
+    args = (
+        user_id, client, ip or '-', method, path, status, duration_ms,
+        errors or '-',
+    )
+    if status >= 500:
+        LOG.error(message, *args)
+    else:
+        LOG.warning(message, *args)
+
+
 def record_daily_activity(user_id, *, web_read=0, ai_request=0, ai_article=0,
                           ai_read=0, last_ip=None, ai_app=None, dt=None):
     """按 (user_id, dt) 累加每日活动计数；写表失败只记错误日志，不影响接口响应。"""

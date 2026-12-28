@@ -1,4 +1,5 @@
 import logging
+import json
 import time
 
 from rssant_api.activity import (
@@ -9,6 +10,7 @@ from rssant_api.activity import (
     is_api_v1_path,
     is_publish_api,
     log_access,
+    log_api_error,
     record_daily_activity,
 )
 from rssant_api.toolkit_upgrade import client_info, upgrade_notice
@@ -31,7 +33,51 @@ class RssantAccessLogMiddleware:
             self.record(request, response, t_begin)
         except Exception:
             LOG.exception('access log middleware failed')
+        try:
+            self.record_error(request, response, t_begin)
+        except Exception:
+            LOG.exception('error log middleware failed')
         return response
+
+    @staticmethod
+    def _error_data(response):
+        if not hasattr(response, 'content'):
+            return None
+        content_type = response.get('Content-Type', '')
+        if 'json' not in content_type.lower():
+            return None
+        content = response.content
+        if not content:
+            return None
+        try:
+            return json.loads(content.decode('utf-8'))
+        except (UnicodeDecodeError, ValueError):
+            return None
+
+    @staticmethod
+    def record_error(request, response, t_begin):
+        if not is_api_v1_path(request.path):
+            return
+        if response.status_code < 400:
+            return
+        user = getattr(request, 'user', None)
+        if user is not None and user.is_authenticated:
+            user_id = user.id
+        else:
+            user_id = '-'
+        client = detect_client(request)
+        ip = get_real_ip(request)
+        duration_ms = round((time.monotonic() - t_begin) * 1000)
+        errors = RssantAccessLogMiddleware._error_data(response)
+        if errors is not None:
+            errors = json.dumps(
+                errors, ensure_ascii=False, separators=(',', ':'), default=str,
+            )
+        log_api_error(
+            user_id=user_id, client=client, ip=ip, method=request.method,
+            path=request.path, status=response.status_code,
+            duration_ms=duration_ms, errors=errors,
+        )
 
     @staticmethod
     def record(request, response, t_begin):

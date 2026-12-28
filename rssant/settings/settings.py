@@ -71,6 +71,8 @@ def _gen_middleware():
         yield 'rssant.middleware.debug_toolbar.RssantDebugToolbarMiddleware'
     else:
         yield 'rssant.middleware.timer.RssantTimerMiddleware'
+    # 放在外层，保证所有 /api/v1/ 4xx/5xx（含其他中间件直接返回的错误）都能记录
+    yield 'rssant.middleware.access.RssantAccessLogMiddleware'
     yield 'django.middleware.security.SecurityMiddleware'
     yield 'corsheaders.middleware.CorsMiddleware'
     yield 'whitenoise.middleware.WhiteNoiseMiddleware'
@@ -78,7 +80,6 @@ def _gen_middleware():
     yield 'django.middleware.common.CommonMiddleware'
     yield 'django.middleware.csrf.CsrfViewMiddleware'
     yield 'django.contrib.auth.middleware.AuthenticationMiddleware'
-    yield 'rssant.middleware.access.RssantAccessLogMiddleware'
     yield 'django.contrib.messages.middleware.MessageMiddleware'
     yield 'django.middleware.clickjacking.XFrameOptionsMiddleware'
 
